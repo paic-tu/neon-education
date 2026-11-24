@@ -204,7 +204,18 @@ export async function removeFromCartAction(itemId: string) {
         return { error: "Unauthorized" }
     }
 
-    await db.delete(cartItems).where(eq(cartItems.id, itemId))
+    const id = z.string().uuid().parse(itemId)
+    const item = await db.query.cartItems.findFirst({
+      where: eq(cartItems.id, id),
+      columns: { id: true, cartId: true },
+    })
+    if (!item) return { error: "Cart item not found" }
+    const cart = await db.query.carts.findFirst({
+      where: and(eq(carts.id, item.cartId), eq(carts.userId, session.user.id)),
+      columns: { id: true },
+    })
+    if (!cart) return { error: "Unauthorized" }
+    await db.delete(cartItems).where(and(eq(cartItems.id, id), eq(cartItems.cartId, cart.id)))
     revalidatePath("/cart")
     revalidatePath("/ar/cart")
     revalidatePath("/en/cart")
@@ -367,7 +378,7 @@ export async function checkoutAction(shippingAddress?: string, notes?: string, l
 
         for (const item of cart.items) {
             let price = 0
-            const qty = item.quantity || 1
+            const qty = item.quantity
             if (!Number.isInteger(qty) || qty < 1 || qty > 99) return { error: "Invalid quantity" }
             if (item.course) {
                 price = moneyInHalalas(item.course.price || "0") / 100
@@ -388,6 +399,8 @@ export async function checkoutAction(shippingAddress?: string, notes?: string, l
                 price = Number(eventItemUnitPrice(item.product.price || "0", selectedAddOns))
                 validItems.push({ type: 'product', id: item.product.id, price, title: item.product.nameEn, quantity: qty,
                   streamProductId: item.product.streamProductId, selectedAddOns, streamAddOns: options })
+            } else {
+                return { error: lang === "ar" ? "أحد عناصر السلة لم يعد متاحًا. احذفه وحدّث السلة." : "A cart item is no longer available. Remove it and refresh your cart." }
             }
             total = Number((total + price * qty).toFixed(2))
         }
@@ -477,6 +490,11 @@ export async function checkoutAction(shippingAddress?: string, notes?: string, l
         }
         const streamConsumerId = await resolveConsumer(user.streamConsumerId)
 
+        // Revalidate coupons even when a matching pending payment link exists.
+        const verified = await ensureValidCouponsWithDetails(couponIds)
+        const verifiedCouponIds = verified.ids
+        const verifiedDetails = verified.details
+
         const existingOrder = await db.query.orders.findFirst({
           where: and(eq(orders.userId, userId), eq(orders.status, "pending"), eq(orders.paymentProvider, "stream"), isNotNull(orders.paymentLinkUrl)),
           orderBy: [desc(orders.createdAt)],
@@ -565,10 +583,6 @@ export async function checkoutAction(shippingAddress?: string, notes?: string, l
             return { success: true, orderId: existingOrder.id, checkoutUrl: existingOrder.paymentLinkUrl }
           }
         }
-
-        const verified = await ensureValidCouponsWithDetails(couponIds)
-        const verifiedCouponIds = verified.ids
-        const verifiedDetails = verified.details
 
         const safeTotal = Number.isFinite(total) ? total : 0
         const isFreeByCoupon = verifiedDetails.length === 1 ? safeTotal - estimateDiscount(safeTotal, verifiedDetails[0]) <= 0 : false
@@ -684,6 +698,9 @@ export async function checkoutAction(shippingAddress?: string, notes?: string, l
                     coupon_ids: verifiedCouponIds.length > 0 ? verifiedCouponIds : null,
                 },
             }), () => resolveConsumer())
+            const checkoutUrl = new URL(paymentLink?.url)
+            if (checkoutUrl.protocol !== "https:" || !paymentLink?.id) throw new Error("Invalid payment link")
+            if (paymentLink.amount != null) moneyInHalalas(paymentLink.amount)
         } catch (e) {
             await db.delete(orderItems).where(eq(orderItems.orderId, order.id))
             await db.delete(orders).where(eq(orders.id, order.id))

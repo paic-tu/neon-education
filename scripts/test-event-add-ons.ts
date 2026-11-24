@@ -69,7 +69,7 @@ test("الإيصال يعرض الإضافات المختارة ضمن قالب 
 
 test("اختيار الإضافات يتطلب ملكية السلة والدفع يحفظ السعر والاختيار الصحيحين", async (t) => {
   const pg = new PGlite()
-  const realDb = drizzle(pg)
+  const realDb = drizzle(pg, { schema })
   const userId = randomUUID(), otherUser = randomUUID(), cartId = randomUUID(), cartItemId = randomUUID(), productId = randomUUID()
   const dinner: EventAddOn = { id: randomUUID(), nameAr: "وجبة عشاء", nameEn: "Dinner", price: "25.50", streamProductId: randomUUID() }
   const free: EventAddOn = { id: randomUUID(), nameAr: "شارة", nameEn: "Badge", price: "0.00", streamProductId: null }
@@ -77,21 +77,29 @@ test("اختيار الإضافات يتطلب ملكية السلة والدف�
   let currentOptions = [dinner, free]
   let existingOrder: any = null, savedOrder: any, savedItems: any[], linkInput: any
   let links = 0
+  let quantity = 2, missingProduct = false, emptyCart = false, couponActive = true
+  let linkFailure = false, invalidLink = false
+  const cleanup: unknown[] = []
   const mockDb: any = {
     select: realDb.select.bind(realDb),
     query: {
+      cartItems: realDb.query.cartItems,
       users: { findFirst: async () => ({ id: userId, name: "Buyer", email: "buyer@example.test", preferences: {}, streamConsumerId: "consumer" }) },
-      carts: { findFirst: async () => {
+      carts: { findFirst: async (query: any) => {
+        if (query.columns) return realDb.query.carts.findFirst(query)
+        if (emptyCart) return { id: cartId, items: [] }
         const { rows } = await pg.query<{ selected_add_on_ids: string[] }>("SELECT selected_add_on_ids FROM cart_items WHERE id=$1", [cartItemId])
-        return { id: cartId, items: [{ id: cartItemId, courseId: null, productId, quantity: 2,
+        return { id: cartId, items: [{ id: cartItemId, courseId: null, productId, quantity,
           selectedAddOnIds: rows[0].selected_add_on_ids, course: null,
-          product: { id: productId, price: "1.00", nameEn: "Event", productType: "event_ticket", isActive: true,
+          product: missingProduct ? null : { id: productId, price: "1.00", nameEn: "Event", productType: "event_ticket", isActive: true,
             eventEndsAt: new Date(Date.now() + 86400000), streamProductId: "base-product", eventAddOns: currentOptions } }] }
       } },
       orders: { findFirst: async () => existingOrder },
     },
     insert: () => ({ values: (value: any) => ({ value }) }),
     batch: async (queries: any[]) => { savedOrder = queries[0].value; savedItems = queries[1].value },
+    delete: (table: unknown) => table === schema.cartItems ? realDb.delete(schema.cartItems)
+      : { where: async () => { cleanup.push(table) } },
     update: (table: unknown) => table === schema.cartItems ? realDb.update(schema.cartItems)
       : { set: () => ({ where: async () => [] }) },
   }
@@ -101,9 +109,14 @@ test("اختيار الإضافات يتطلب ملكية السلة والدف�
     "next/cache": { revalidatePath: () => {} },
     "@/lib/payments/stream": {
       getAppBaseUrl: () => "https://neonedu.org", normalizeSaudiPhone: (value: string) => value,
-      streamRequest: async () => { throw new Error("Unexpected API call") },
+      streamRequest: async (path: string) => {
+        if (path.startsWith("/coupons/")) return { id: "coupon", is_active: couponActive, discount_value: "10", is_percentage: true }
+        throw new Error("Unexpected API call")
+      },
       createStreamPaymentLink: async (input: any) => {
         links++; linkInput = input
+        if (linkFailure) throw new Error("Gateway unavailable")
+        if (invalidLink) return { id: "bad-link", url: "javascript:alert(1)", amount: "0.00" }
         return { id: randomUUID(), url: "https://checkout.example.test", amount: savedOrder.totalAmount, original_amount: savedOrder.totalAmount }
       },
     },
@@ -134,7 +147,7 @@ test("اختيار الإضافات يتطلب ملكية السلة والدف�
     ;(Module as any)._load = function (request: string, ...args: unknown[]) {
       return request in mocks ? mocks[request] : originalLoad.call(this, request, ...args)
     }
-    const { checkoutAction, updateCartItemAddOnsAction } = await import("../lib/actions/cart")
+    const { checkoutAction, updateCartItemAddOnsAction, removeFromCartAction } = await import("../lib/actions/cart")
     await t.test("رفض الزائر وحساب آخر والإضافات غير المعروفة والمكررة", async () => {
       actor = null
       assert((await updateCartItemAddOnsAction(cartItemId, [dinner.id])).error)
@@ -176,6 +189,60 @@ test("اختيار الإضافات يتطلب ملكية السلة والدف�
       currentOptions = []
       assert((await checkoutAction()).error)
       assert.equal(links, 3)
+    })
+    await t.test("السلة الفارغة والعنصر المفقود والكمية غير الصحيحة لا تنشئ دفعا", async () => {
+      const before = links
+      emptyCart = true
+      assert((await checkoutAction()).error)
+      emptyCart = false
+      missingProduct = true
+      assert((await checkoutAction()).error)
+      missingProduct = false
+      for (const value of [0, 100, -1, 1.5]) {
+        quantity = value
+        assert((await checkoutAction()).error)
+      }
+      quantity = 2
+      actor = null
+      assert((await checkoutAction()).error)
+      actor = userId
+      assert.equal(links, before)
+      currentOptions = [dinner, free]
+      assert((await updateCartItemAddOnsAction(cartItemId, [free.id])).success)
+    })
+    await t.test("الكوبون المعطل لا يعيد استخدام رابط دفع سابق", async () => {
+      existingOrder = null
+      assert((await checkoutAction(undefined, undefined, "ar", ["coupon"])).success)
+      assert.deepEqual(linkInput.couponIds, ["coupon"])
+      existingOrder = { ...savedOrder, paymentLinkUrl: "https://existing.example.test", items: savedItems!, discountAmount: "0" }
+      const before = links
+      couponActive = false
+      assert((await checkoutAction(undefined, undefined, "ar", ["coupon"])).error)
+      assert.equal(links, before)
+      couponActive = true
+      existingOrder = null
+    })
+    await t.test("فشل البوابة أو رابط غير صالح يحرر الطلب وحجوزاته ولا يؤكد الدفع", async () => {
+      linkFailure = true
+      assert((await checkoutAction()).error)
+      assert.deepEqual(cleanup, [schema.orderItems, schema.orders])
+      assert.equal(savedOrder.status, "pending")
+      cleanup.length = 0
+      linkFailure = false
+      invalidLink = true
+      assert((await checkoutAction()).error)
+      assert.deepEqual(cleanup, [schema.orderItems, schema.orders])
+      invalidLink = false
+    })
+    await t.test("حذف عنصر السلة يرفض الزائر والحساب الآخر ويسمح للمالك فقط", async () => {
+      actor = null
+      assert((await removeFromCartAction(cartItemId)).error)
+      actor = otherUser
+      assert((await removeFromCartAction(cartItemId)).error)
+      assert.equal((await pg.query("SELECT id FROM cart_items WHERE id=$1", [cartItemId])).rows.length, 1)
+      actor = userId
+      assert((await removeFromCartAction(cartItemId)).success)
+      assert.equal((await pg.query("SELECT id FROM cart_items WHERE id=$1", [cartItemId])).rows.length, 0)
     })
   } finally {
     ;(Module as any)._load = originalLoad
