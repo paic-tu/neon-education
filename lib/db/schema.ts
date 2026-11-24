@@ -337,6 +337,7 @@ export const products = pgTable("products", {
   eventStartsAt: timestamp("event_starts_at", { withTimezone: true }),
   eventEndsAt: timestamp("event_ends_at", { withTimezone: true }),
   eventLocation: text("event_location"),
+  eventMapUrl: text("event_map_url"),
   eventAddOns: jsonb("event_add_ons").$type<EventAddOn[]>().notNull().default([]),
   categoryId: uuid("category_id").references(() => categories.id),
   isActive: boolean("is_active").notNull().default(true),

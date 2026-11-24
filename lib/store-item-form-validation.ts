@@ -1,5 +1,6 @@
 import { z } from "zod"
 import { eventAddOnInputsSchema } from "./event-add-ons"
+import { safeEventMapUrl } from "./event-map-url"
 
 export function storeItemFormSchema(isAr: boolean) {
   const text = (ar: string, en: string) => isAr ? ar : en
@@ -18,6 +19,8 @@ export function storeItemFormSchema(isAr: boolean) {
     eventStartsAt: z.string().optional(),
     eventEndsAt: z.string().optional(),
     eventLocation: z.string().max(500).optional(),
+    eventMapUrl: z.string().trim().max(2048).refine((value) => !value || !!safeEventMapUrl(value),
+      text("أدخل رابط خرائط Google صالحًا يبدأ بـ https://", "Enter a valid HTTPS Google Maps link")).optional(),
     eventAddOns: eventAddOnInputsSchema.default([]),
   }).superRefine((data, context) => {
     if (data.productType !== "event_ticket") return

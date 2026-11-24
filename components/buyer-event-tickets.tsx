@@ -6,9 +6,12 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import type { SelectedEventAddOn } from "@/lib/event-add-ons"
+import { EventMapLink } from "@/components/event-map-link"
 
 interface BuyerTicket {
   id: string
+  productId: string
+  eventMapUrl?: string | null
   ordinal: number
   ticketNumber: number
   addOns?: SelectedEventAddOn[]
@@ -133,6 +136,7 @@ export function BuyerEventTickets({ lang, orderId }: { lang: string; orderId?: s
                   </div>
                 )}
               </div>
+              <EventMapLink mapUrl={ticket.eventMapUrl} isAr={isAr} />
               <div className="space-y-3 rounded-xl border border-border bg-muted p-4">
                 <p className="flex items-center gap-2 text-sm font-semibold"><Wallet className="h-4 w-4 text-primary" />{isAr ? "محفظة Apple" : "Apple Wallet"}</p>
                 <Button className="w-full bg-black text-white hover:bg-neutral-800 disabled:opacity-60" disabled={!usable || !ticket.qr || !walletAvailable || walletLoading !== null} onClick={() => addToWallet(ticket.id)} aria-describedby={`wallet-help-${ticket.id}`}>

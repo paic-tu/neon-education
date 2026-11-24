@@ -126,16 +126,27 @@ export async function createStreamPaymentLink(input: {
 
 export function normalizeSaudiPhone(phone: string) {
   const raw = String(phone || "").trim()
+    .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/g, (digit) => String(digit.charCodeAt(0) - 0x06f0))
   if (!raw) return ""
-  if (raw.startsWith("+")) return raw
-  const digits = raw.replace(/\D/g, "")
+  if (!/^\+?[\d\s().-]+$/.test(raw)) return ""
+  let digits = raw.replace(/\D/g, "")
+  if (digits.startsWith("00")) digits = digits.slice(2)
+  // Some profiles store a local mobile with a leading "+" or a country-code trunk zero.
+  if (digits.startsWith("9660")) digits = `966${digits.slice(4)}`
   if (digits.length === 10 && digits.startsWith("05")) {
     return `+966${digits.slice(1)}`
   }
   if (digits.length === 9 && digits.startsWith("5")) {
     return `+966${digits}`
   }
-  return raw
+  if (digits.startsWith("966")) {
+    return /^966[1-9]\d{8}$/.test(digits) ? `+${digits}` : ""
+  }
+  if ((raw.startsWith("+") || raw.startsWith("00")) && /^[1-9]\d{7,14}$/.test(digits)) {
+    return `+${digits}`
+  }
+  return ""
 }
 
 export async function createStreamConsumer(input: {
@@ -149,9 +160,11 @@ export async function createStreamConsumer(input: {
   alias?: string
   comment?: string
 }) {
+  const phone = normalizeSaudiPhone(input.phone_number || "")
+  if (input.phone_number && !phone) throw new Error("Invalid consumer phone number")
   const payload: any = {
     name: input.name,
-    phone_number: input.phone_number || undefined,
+    phone_number: phone || undefined,
     email: input.email || undefined,
     external_id: input.external_id || undefined,
     communication_methods: input.communication_methods || undefined,

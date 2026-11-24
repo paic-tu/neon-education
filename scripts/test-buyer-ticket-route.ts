@@ -33,6 +33,7 @@ test("Buyer retains the barcode after admission; revoked tickets have no barcode
       assert.equal(userId, "buyer")
       return [
         { id: "used", userId, orderItemId: "item", ordinal: 1, ticketNumber: 27, checkedInAt: new Date(), revokedAt: null,
+          eventMapUrl: "https://maps.app.goo.gl/EvBiV9ySLVDvHSaeA?g_st=ic",
           addOns: [{ id: "dinner", nameAr: "وجبة عشاء", nameEn: "Dinner", price: "25.00" }] },
         { id: "revoked", userId, orderItemId: "item", ordinal: 2, ticketNumber: 28, checkedInAt: null, revokedAt: new Date() },
       ]
@@ -52,6 +53,7 @@ test("Buyer retains the barcode after admission; revoked tickets have no barcode
     const { tickets } = await response.json()
     assert.equal(tickets[0].code, "code-used")
     assert.equal(tickets[0].ticketNumber, 27)
+    assert.equal(tickets[0].eventMapUrl, "https://maps.app.goo.gl/EvBiV9ySLVDvHSaeA?g_st=ic")
     assert.equal(tickets[0].addOns[0].nameAr, "وجبة عشاء")
     assert(tickets[0].qr.startsWith("data:image/png;base64,"))
     assert(tickets[0].checkedInAt)

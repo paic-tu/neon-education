@@ -48,6 +48,7 @@ interface StoreItemFormProps {
     eventStartsAt?: Date | string | null
     eventEndsAt?: Date | string | null
     eventLocation?: string | null
+    eventMapUrl?: string | null
     eventAddOns?: EventAddOn[]
   }
 }
@@ -82,6 +83,7 @@ export function StoreItemForm({ lang, categories, product }: StoreItemFormProps)
       eventStartsAt: localDate(product?.eventStartsAt),
       eventEndsAt: localDate(product?.eventEndsAt),
       eventLocation: product?.eventLocation ?? "",
+      eventMapUrl: product?.eventMapUrl ?? "",
       eventAddOns: (product?.eventAddOns ?? []).map((option) => ({
         id: option.id, nameAr: option.nameAr, nameEn: option.nameEn, price: Number(option.price),
         noteAr: option.noteAr ?? "", noteEn: option.noteEn ?? "",
@@ -113,6 +115,7 @@ export function StoreItemForm({ lang, categories, product }: StoreItemFormProps)
           eventStartsAt: isEvent ? new Date(data.eventStartsAt!).toISOString() : null,
           eventEndsAt: isEvent ? new Date(data.eventEndsAt!).toISOString() : null,
           eventLocation: isEvent ? data.eventLocation : null,
+          eventMapUrl: isEvent ? data.eventMapUrl || null : null,
           eventAddOns: isEvent ? data.eventAddOns : [],
         }),
       })
@@ -191,6 +194,16 @@ export function StoreItemForm({ lang, categories, product }: StoreItemFormProps)
               <FormField control={form.control} name="eventLocation" render={({ field }) => (
                 <FormItem className="md:col-span-2"><FormLabel>{isAr ? "الموقع" : "Location"}</FormLabel>
                   <FormControl><Input required {...field} /></FormControl><FormMessage />
+                </FormItem>
+              )} />
+              <p className="text-sm text-muted-foreground md:col-span-2">
+                {isAr ? "رابط الخرائط يظهر للمشتري فوق المحفظة والباركود في صفحة التذكرة. اتركه فارغًا لإخفائه."
+                  : "The map link appears above Wallet and the barcode on the ticket page. Leave it empty to hide it."}
+              </p>
+              <FormField control={form.control} name="eventMapUrl" render={({ field }) => (
+                <FormItem className="md:col-span-2"><FormLabel>{isAr ? "رابط موقع الفعالية على خرائط Google (اختياري)" : "Google Maps event location link (optional)"}</FormLabel>
+                  <FormControl><Input type="url" dir="ltr" placeholder="https://maps.app.goo.gl/..." {...field}
+                    value={field.value ?? ""} disabled={isLoading} maxLength={2048} /></FormControl><FormMessage />
                 </FormItem>
               )} />
               <p className="text-sm text-muted-foreground md:col-span-2">

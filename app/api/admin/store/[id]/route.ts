@@ -79,6 +79,7 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
     if (data.eventStartsAt !== undefined) updateData.eventStartsAt = data.eventStartsAt ? new Date(data.eventStartsAt) : null
     if (data.eventEndsAt !== undefined) updateData.eventEndsAt = data.eventEndsAt ? new Date(data.eventEndsAt) : null
     if (data.eventLocation !== undefined) updateData.eventLocation = data.eventLocation
+    if (data.eventMapUrl !== undefined) updateData.eventMapUrl = existing.productType === "event_ticket" ? data.eventMapUrl || null : null
 
     paymentProduct = await syncStorePaymentProduct({
       name: data.nameEn ?? existing.nameEn,

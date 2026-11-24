@@ -42,6 +42,10 @@ function belongsToUser(consumer: any, input: CheckoutConsumerInput) {
 }
 
 export async function ensureCheckoutConsumer(input: CheckoutConsumerInput, dependencies = defaultDependencies) {
+  input = { ...input, phone: normalizeSaudiPhone(input.phone) }
+  if (!input.phone && !z.string().email().safeParse(input.email).success) {
+    throw new Error("يرجى إضافة بريد إلكتروني صالح أو رقم جوال صحيح لإتمام الدفع.")
+  }
   if (input.storedId && z.string().uuid().safeParse(input.storedId).success) {
     try {
       const response = await dependencies.get(input.storedId)

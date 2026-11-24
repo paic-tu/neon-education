@@ -81,6 +81,7 @@ export async function POST(req: NextRequest) {
         eventStartsAt: data.productType === "event_ticket" ? new Date(data.eventStartsAt!) : null,
         eventEndsAt: data.productType === "event_ticket" ? new Date(data.eventEndsAt!) : null,
         eventLocation: data.productType === "event_ticket" ? data.eventLocation : null,
+        eventMapUrl: data.productType === "event_ticket" ? data.eventMapUrl || null : null,
         eventAddOns,
       })
       .returning({ id: products.id })
