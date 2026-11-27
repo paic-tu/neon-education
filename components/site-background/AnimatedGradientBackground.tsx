@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react"
 import dynamic from "next/dynamic"
 import { usePathname } from "next/navigation"
 import { useTheme } from "@/lib/theme-context"
+import { DecorativeBoundary } from "../decorative-boundary"
 import { lightGradientConfig, darkGradientConfig } from "./gradient-configs"
 import { DARK_THEME, LIGHT_THEME } from "./themes"
 import styles from "./SiteBackground.module.css"
@@ -28,7 +29,7 @@ export function AnimatedGradientBackground() {
     // A route change can unmount the canvas before its engine finishes loading.
     void import("./engine").then(({ startBackgroundAnimation }) => {
       if (!cancelled) stop = startBackgroundAnimation(canvas, theme === "dark" ? DARK_THEME : LIGHT_THEME)
-    })
+    }).catch(() => { /* Keep the static atmosphere if the canvas engine is unavailable. */ })
     return () => {
       cancelled = true
       stop?.()
@@ -51,12 +52,12 @@ export function AnimatedGradientBackground() {
             : { opacity: 0.55, mixBlendMode: "multiply" }
         }
       >
-        <AnimatedGradient
+        <DecorativeBoundary><AnimatedGradient
           config={theme === "dark" ? darkGradientConfig : lightGradientConfig}
           style={{ position: "absolute", inset: 0, zIndex: 0 }}
           speedBoost={1.65}
           speedBoostDuration={4.5}
-        />
+        /></DecorativeBoundary>
       </div>
       <div aria-hidden="true" className={`${styles.wrapper} ${styles.atmosphereLayer}`} />
     </>

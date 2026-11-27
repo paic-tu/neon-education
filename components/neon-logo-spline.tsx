@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react"
 import dynamic from "next/dynamic"
+import { DecorativeBoundary } from "./decorative-boundary"
 import type { Application, SPEObject } from "@splinetool/runtime"
 
 const Spline = dynamic(() => import("./spline-renderer"), { ssr: false })
@@ -49,7 +50,9 @@ export function NeonLogoSpline({ className = "" }: { className?: string }) {
 
   return (
     <div className={className} aria-hidden="true">
-      <Spline scene={NEON_LOGO_SCENE_URL} style={{ width: "100%", height: "100%" }} onLoad={handleLoad} />
+      <DecorativeBoundary fallback={<div className="h-full w-full bg-contain bg-center bg-no-repeat" style={{ backgroundImage: "url(/logo.svg)" }} />}>
+        <Spline scene={NEON_LOGO_SCENE_URL} style={{ width: "100%", height: "100%" }} onLoad={handleLoad} />
+      </DecorativeBoundary>
     </div>
   )
 }
