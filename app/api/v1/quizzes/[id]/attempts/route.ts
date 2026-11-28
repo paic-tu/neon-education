@@ -3,13 +3,14 @@ import { eq } from "drizzle-orm"
 import { z } from "zod"
 import { db } from "@/lib/db"
 import { challengeSubmissions, challenges } from "@/lib/db/schema"
-import { apiError, getMobileUser, handler, notFound, unauthorized } from "@/lib/mobile/auth"
+import { apiError, getMobileUser, handler, notFound, rateLimited, tooManyRequests, unauthorized } from "@/lib/mobile/auth"
+import { canAccessQuiz } from "@/lib/mobile/data"
 
 export const dynamic = "force-dynamic"
 
 const Body = z.object({
   durationSec: z.number().int().min(0).optional(),
-  answers: z.array(z.object({ questionId: z.string(), optionIds: z.array(z.string()).min(1) })),
+  answers: z.array(z.object({ questionId: z.string().max(10), optionIds: z.array(z.string().max(10)).min(1).max(20) })).max(200),
 })
 
 const norm = (v: unknown) => String(v ?? "").trim()
@@ -23,7 +24,9 @@ export const POST = handler(async (req: Request, ctx: { params: Promise<{ id: st
   if (!parsed.success) return apiError("validation_failed", "الإجابات غير مكتملة.", 422)
 
   const quiz = await db.query.challenges.findFirst({ where: eq(challenges.id, id) })
-  if (!quiz) return notFound("الاختبار")
+  if (!quiz || !quiz.isActive) return notFound("الاختبار")
+  if (!(await canAccessQuiz(user, quiz))) return apiError("not_entitled", "هذا الاختبار متاح بعد التسجيل في الدورة.", 403)
+  if (rateLimited(`quiz:${user.id}:${quiz.id}`, 10, 60 * 60)) return tooManyRequests()
   const questions = Array.isArray(quiz.testCases) ? (quiz.testCases as any[]) : []
   if (!questions.length) return apiError("validation_failed", "الاختبار فاضي.", 422)
 

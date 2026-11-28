@@ -2,8 +2,8 @@ import { NextResponse } from "next/server"
 import { eq } from "drizzle-orm"
 import { db } from "@/lib/db"
 import { challenges } from "@/lib/db/schema"
-import { getMobileUser, handler, notFound, unauthorized } from "@/lib/mobile/auth"
-import { ar } from "@/lib/mobile/data"
+import { apiError, getMobileUser, handler, notFound, unauthorized } from "@/lib/mobile/auth"
+import { ar, canAccessQuiz } from "@/lib/mobile/data"
 
 export const dynamic = "force-dynamic"
 
@@ -14,6 +14,7 @@ export const GET = handler(async (req: Request, ctx: { params: Promise<{ id: str
   if (!user) return unauthorized()
   const quiz = await db.query.challenges.findFirst({ where: eq(challenges.id, id) })
   if (!quiz || !quiz.isActive) return notFound("الاختبار")
+  if (!(await canAccessQuiz(user, quiz))) return apiError("not_entitled", "هذا الاختبار متاح بعد التسجيل في الدورة.", 403)
 
   const questions = Array.isArray(quiz.testCases) ? (quiz.testCases as any[]) : []
   return NextResponse.json({

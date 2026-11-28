@@ -133,6 +133,23 @@ export async function ownsCourse(user: MobileUserRow, course: { id: string; isFr
   return hasPaidOrder(user.id, course.id)
 }
 
+/** دورة متاحة للعامة في الكتالوج (منشورة ومعتمدة وغير مطلوب حذفها) */
+export function isPublicCourse(course: { isPublished: boolean; isApproved: boolean; deletionRequested?: boolean | null }) {
+  return course.isPublished && course.isApproved && !course.deletionRequested
+}
+
+/**
+ * صلاحية الوصول لاختبار: إذا الاختبار مربوط بدورة لازم يملكها المستخدم،
+ * والاختبارات العامة (بدون دورة) متاحة لأي مستخدم مسجّل مثل الموقع.
+ */
+export async function canAccessQuiz(user: MobileUserRow, quiz: { courseId: string | null; isActive: boolean }) {
+  if (!quiz.isActive) return false
+  if (!quiz.courseId) return true
+  const course = await db.query.courses.findFirst({ where: eq(courses.id, quiz.courseId) })
+  if (!course) return false
+  return ownsCourse(user, course)
+}
+
 /** كل الدورات المملوكة للمستخدم مع التقدم */
 export async function ownedEnrollments(user: MobileUserRow) {
   const rows = await db.query.enrollments.findMany({

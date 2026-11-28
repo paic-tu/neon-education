@@ -1,25 +1,30 @@
 import { NextResponse } from "next/server"
-import { ilike } from "drizzle-orm"
-import bcrypt from "bcryptjs"
 import { z } from "zod"
-import { db } from "@/lib/db"
-import { users } from "@/lib/db/schema"
-import { apiError, handler, issueTokens } from "@/lib/mobile/auth"
+import {
+  apiError, clientIp, findUserByEmail, handler, issueTokens, normalizeEmail, rateLimited, tooManyRequests, verifyPassword,
+} from "@/lib/mobile/auth"
 import { toMe, userStats } from "@/lib/mobile/data"
 
 export const dynamic = "force-dynamic"
 
-const Body = z.object({ email: z.string().email(), password: z.string().min(1) })
+const Body = z.object({ email: z.string().trim().email().max(255), password: z.string().min(1).max(128) })
 
 export const POST = handler(async (req: Request) => {
   const parsed = Body.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return apiError("validation_failed", "تأكد من الإيميل وكلمة المرور.", 422)
+  const email = normalizeEmail(parsed.data.email)
 
-  const user = await db.query.users.findFirst({ where: ilike(users.email, parsed.data.email.trim()) })
-  const ok = user && user.isActive && user.passwordHash && (await bcrypt.compare(parsed.data.password, user.passwordHash))
-  if (!ok) return apiError("invalid_credentials", "الإيميل أو كلمة المرور غير صحيحة.", 401)
+  // حد المحاولات: لكل IP ولكل إيميل
+  if (rateLimited(`signin:ip:${clientIp(req)}`, 20, 15 * 60) || rateLimited(`signin:email:${email}`, 8, 15 * 60)) {
+    return tooManyRequests()
+  }
 
-  const tokens = await issueTokens(user.id)
+  const user = await findUserByEmail(email)
+  if (!(await verifyPassword(user, parsed.data.password)) || !user) {
+    return apiError("invalid_credentials", "الإيميل أو كلمة المرور غير صحيحة.", 401)
+  }
+
+  const tokens = await issueTokens(user)
   const me = toMe(user, await userStats(user))
   return NextResponse.json({ ...tokens, isNewUser: !me.onboarded, user: me })
 })

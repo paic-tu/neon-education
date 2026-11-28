@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm"
 import { db } from "@/lib/db"
 import { courses, enrollments, lessons } from "@/lib/db/schema"
 import { apiError, getMobileUser, handler, notFound, unauthorized } from "@/lib/mobile/auth"
-import { absoluteUrl, ar, courseModulesWithLessons, firstCodeBlock, ownsCourse, plainText } from "@/lib/mobile/data"
+import { absoluteUrl, ar, courseModulesWithLessons, firstCodeBlock, isPublicCourse, ownsCourse, plainText } from "@/lib/mobile/data"
 import { extractYouTubeVideoId } from "@/lib/video/youtube"
 
 export const dynamic = "force-dynamic"
@@ -21,7 +21,8 @@ export const GET = handler(async (req: Request, ctx: { params: Promise<{ id: str
   if (!course) return notFound("الدورة")
 
   const owned = await ownsCourse(user, course)
-  if (!owned && !lesson.isPreview) {
+  // المعاينة المجانية فقط لدروس دورة منشورة في الكتالوج
+  if (!owned && !(lesson.isPreview && isPublicCourse(course))) {
     return apiError("not_entitled", "هذا الدرس متاح بعد شراء الدورة.", 403)
   }
 
