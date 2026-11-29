@@ -63,7 +63,7 @@ export function CartEventOptions({
                   </span>
                   <span className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className={checked ? "font-medium text-primary" : "text-muted-foreground"}>
-                      {required ? (isAr ? "إجباري · مشمول في التذكرة" : "Required · Included with ticket") : soldOut ? (isAr ? "نفدت الكمية" : "Sold out") : checked ? (isAr ? "تم الاختيار" : "Selected") : (isAr ? "إضافة اختيارية" : "Optional add-on")}
+                      {required ? (isAr ? "مشمول في التذكرة" : "Included with ticket") : soldOut ? (isAr ? "نفدت الكمية" : "Sold out") : checked ? (isAr ? "تم الاختيار" : "Selected") : (isAr ? "إضافة اختيارية" : "Optional add-on")}
                     </span>
                     {Number(option.price) > 0 && <span className="text-muted-foreground">{isAr ? "لكل تذكرة" : "Per ticket"}</span>}
                   </span>

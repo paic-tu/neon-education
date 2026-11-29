@@ -20,7 +20,7 @@ test("ERA PASS is locked and included exactly once even for an empty cart select
   const catalog = [pass, plus]
   const html = render({ options: catalog, selectedIds: [] })
   assert.match(html, /<button(?=[^>]*aria-checked="true")(?=[^>]*disabled)[^>]*>/)
-  assert(html.includes("إجباري") && html.includes("نفدت الكمية"))
+  assert(html.includes("مشمول في التذكرة") && !html.includes("إجباري") && html.includes("نفدت الكمية"))
   assert.deepEqual(resolveEventAddOns(catalog, []), [pass])
   assert.deepEqual(resolveEventAddOns(catalog, [pass.id]), [pass])
   assert.throws(() => resolveEventAddOns(catalog, [plus.id]))
