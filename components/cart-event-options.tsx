@@ -3,7 +3,7 @@
 import { ChevronDown, Loader2, Sparkles } from "lucide-react"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Button } from "@/components/ui/button"
-import { eventItemUnitPrice, type EventAddOn } from "@/lib/event-add-ons"
+import { eventItemUnitPrice, isSoldOutEventAddOn, type EventAddOn } from "@/lib/event-add-ons"
 import { cn } from "@/lib/utils"
 
 export function CartEventOptions({
@@ -34,6 +34,7 @@ export function CartEventOptions({
       <div className="space-y-3">
         {options.map((option) => {
           const checked = selectedIds.includes(option.id)
+          const soldOut = isSoldOutEventAddOn(option.id)
           const name = isAr ? option.nameAr : option.nameEn
           const note = isAr ? option.noteAr || option.noteEn : option.noteEn || option.noteAr
           const id = `${itemId}-${option.id}`
@@ -44,9 +45,9 @@ export function CartEventOptions({
             )}>
               <label htmlFor={id} className={cn(
                 "flex min-h-20 items-start gap-3 p-4",
-                disabled ? "cursor-wait opacity-70" : "cursor-pointer",
+                disabled ? "cursor-wait opacity-70" : soldOut ? "cursor-not-allowed" : "cursor-pointer",
               )}>
-                <Checkbox id={id} checked={checked} disabled={disabled}
+                <Checkbox id={id} checked={checked} disabled={disabled || soldOut}
                   className="mt-1 size-5 rounded-md"
                   aria-describedby={note ? `${id}-note` : undefined}
                   onCheckedChange={(value) => onChange(option.id, value === true)} />
@@ -59,7 +60,7 @@ export function CartEventOptions({
                   </span>
                   <span className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className={checked ? "font-medium text-primary" : "text-muted-foreground"}>
-                      {checked ? (isAr ? "تم الاختيار" : "Selected") : (isAr ? "إضافة اختيارية" : "Optional add-on")}
+                      {soldOut ? (isAr ? "نفدت الكمية" : "Sold out") : checked ? (isAr ? "تم الاختيار" : "Selected") : (isAr ? "إضافة اختيارية" : "Optional add-on")}
                     </span>
                     {Number(option.price) > 0 && <span className="text-muted-foreground">{isAr ? "لكل تذكرة" : "Per ticket"}</span>}
                   </span>
@@ -78,7 +79,7 @@ export function CartEventOptions({
           )
         })}
       </div>
-      {selectedIds.filter((id) => !options.some((option) => option.id === id)).map((id) => (
+      {selectedIds.filter((id) => isSoldOutEventAddOn(id) || !options.some((option) => option.id === id)).map((id) => (
         <div key={id} role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
           <span>{isAr ? "إضافة سابقة لم تعد متاحة. احذفها للمتابعة." : "A selected add-on is unavailable. Remove it to continue."}</span>
           <Button type="button" size="sm" variant="outline" disabled={disabled} onClick={() => onChange(id, false)}>{isAr ? "حذف" : "Remove"}</Button>
