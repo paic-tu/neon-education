@@ -15,7 +15,7 @@ import { removeFromCartAction, validateCouponAction, checkoutAction } from "@/li
 import Link from "next/link"
 import { CartEventOptions } from "@/components/cart-event-options"
 import { updateCartItemAddOnsAction } from "@/lib/actions/cart"
-import { eventItemUnitPrice, type EventAddOn } from "@/lib/event-add-ons"
+import { eventItemUnitPrice, isSoldOutEventAddOn, type EventAddOn } from "@/lib/event-add-ons"
 
 interface CartItem {
   id: string
@@ -69,7 +69,7 @@ export function CartClient({ initialCart }: CartClientProps) {
   const selectedOptions = (item: CartItem) => (item.product?.eventAddOns ?? [])
     .filter((option) => (selections[item.id] ?? item.selectedAddOnIds ?? []).includes(option.id))
   const invalidSelection = items.some((item) => (selections[item.id] ?? item.selectedAddOnIds ?? [])
-    .some((id) => !(item.product?.eventAddOns ?? []).some((option) => option.id === id)))
+    .some((id) => isSoldOutEventAddOn(id) || !(item.product?.eventAddOns ?? []).some((option) => option.id === id)))
   const hasEventTickets = items.some((item) => item.product?.productType === "event_ticket")
   const hasCourses = items.some((item) => Boolean(item.course))
   const itemsCount = items.reduce((acc, it) => acc + (Number(it.quantity) || 0), 0)
