@@ -22,6 +22,10 @@ export function isSoldOutEventAddOn(id: string) {
   return id === "4f063d3c-1aee-428c-8282-268129e01436" // Neon Era: ERA PASS +
 }
 
+export function isRequiredEventAddOn(id: string) {
+  return id === "3e4620ca-f918-414a-b483-8636d2d102c2" // Neon Era: standard ERA PASS
+}
+
 export function moneyInHalalas(value: string | number) {
   const text = String(value)
   if (!/^\d{1,8}(?:\.\d{1,2})?$/.test(text)) throw new Error("Invalid price")
@@ -31,6 +35,9 @@ export function moneyInHalalas(value: string | number) {
 
 export function resolveEventAddOns(available: EventAddOn[] | null | undefined, input: unknown) {
   const ids = eventAddOnIdsSchema.parse(input ?? []).sort()
+  for (const option of available ?? []) {
+    if (isRequiredEventAddOn(option.id) && !ids.includes(option.id)) ids.push(option.id)
+  }
   return ids.map((id) => {
     const option = (available ?? []).find((item) => item.id === id)
     if (!option || isSoldOutEventAddOn(id)) throw new Error("Event add-on is no longer available")

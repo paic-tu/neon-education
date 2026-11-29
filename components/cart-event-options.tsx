@@ -3,7 +3,7 @@
 import { ChevronDown, Loader2, Sparkles } from "lucide-react"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Button } from "@/components/ui/button"
-import { eventItemUnitPrice, isSoldOutEventAddOn, type EventAddOn } from "@/lib/event-add-ons"
+import { eventItemUnitPrice, isRequiredEventAddOn, isSoldOutEventAddOn, type EventAddOn } from "@/lib/event-add-ons"
 import { cn } from "@/lib/utils"
 
 export function CartEventOptions({
@@ -18,7 +18,7 @@ export function CartEventOptions({
   saving: boolean
   onChange: (id: string, checked: boolean) => void
 }) {
-  const selected = options.filter((option) => selectedIds.includes(option.id))
+  const selected = options.filter((option) => isRequiredEventAddOn(option.id) || selectedIds.includes(option.id))
   const extra = eventItemUnitPrice("0", selected)
   const money = (value: string) => `${Number(value).toFixed(2)} ${isAr ? "ر.س" : "SAR"}`
 
@@ -29,11 +29,14 @@ export function CartEventOptions({
         {isAr ? "أضف لتجربتك" : "Enhance your experience"}
       </legend>
       <p className="text-xs leading-relaxed text-muted-foreground">
-        {isAr ? "اختر ما يناسبك. يمكنك اختيار أكثر من إضافة، أو المتابعة بدون إضافات." : "Choose what suits you. Select multiple add-ons, or continue without any."}
+        {options.some((option) => isRequiredEventAddOn(option.id))
+          ? (isAr ? "تُضاف تذكرة ERA PASS تلقائيًا لكل تذكرة حضور." : "ERA PASS is automatically included with each admission ticket.")
+          : (isAr ? "اختر ما يناسبك. يمكنك اختيار أكثر من إضافة، أو المتابعة بدون إضافات." : "Choose what suits you. Select multiple add-ons, or continue without any.")}
       </p>
       <div className="space-y-3">
         {options.map((option) => {
-          const checked = selectedIds.includes(option.id)
+          const required = isRequiredEventAddOn(option.id)
+          const checked = required || selectedIds.includes(option.id)
           const soldOut = isSoldOutEventAddOn(option.id)
           const name = isAr ? option.nameAr : option.nameEn
           const note = isAr ? option.noteAr || option.noteEn : option.noteEn || option.noteAr
@@ -45,9 +48,9 @@ export function CartEventOptions({
             )}>
               <label htmlFor={id} className={cn(
                 "flex min-h-20 items-start gap-3 p-4",
-                disabled ? "cursor-wait opacity-70" : soldOut ? "cursor-not-allowed" : "cursor-pointer",
+                disabled ? "cursor-wait opacity-70" : soldOut || required ? "cursor-not-allowed" : "cursor-pointer",
               )}>
-                <Checkbox id={id} checked={checked} disabled={disabled || soldOut}
+                <Checkbox id={id} checked={checked} disabled={disabled || soldOut || required}
                   className="mt-1 size-5 rounded-md"
                   aria-describedby={note ? `${id}-note` : undefined}
                   onCheckedChange={(value) => onChange(option.id, value === true)} />
@@ -60,7 +63,7 @@ export function CartEventOptions({
                   </span>
                   <span className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className={checked ? "font-medium text-primary" : "text-muted-foreground"}>
-                      {soldOut ? (isAr ? "نفدت الكمية" : "Sold out") : checked ? (isAr ? "تم الاختيار" : "Selected") : (isAr ? "إضافة اختيارية" : "Optional add-on")}
+                      {required ? (isAr ? "إجباري · مشمول في التذكرة" : "Required · Included with ticket") : soldOut ? (isAr ? "نفدت الكمية" : "Sold out") : checked ? (isAr ? "تم الاختيار" : "Selected") : (isAr ? "إضافة اختيارية" : "Optional add-on")}
                     </span>
                     {Number(option.price) > 0 && <span className="text-muted-foreground">{isAr ? "لكل تذكرة" : "Per ticket"}</span>}
                   </span>
