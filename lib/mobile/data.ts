@@ -10,13 +10,17 @@ import type { MobileUserRow } from "@/lib/mobile/auth"
  * كل النصوص بالعربي أولًا، وترجع للإنجليزي إذا العربي فاضي.
  */
 
-const APP_URL = (process.env.NEXT_PUBLIC_APP_URL || "https://neonedu.org").replace(/\/+$/, "")
+const APP_URL = (process.env.NEXT_PUBLIC_APP_URL || "https://neonedu.org")
+  .replace(/\/+$/, "")
+  .replace(/^http:\/\/(?!localhost|127\.0\.0\.1)/i, "https://")
 
 export const ar = (a?: string | null, e?: string | null) => (a && a.trim()) || (e && e.trim()) || ""
 
 export function absoluteUrl(url?: string | null) {
   if (!url) return null
-  if (/^https?:\/\//i.test(url)) return url
+  // التطبيق ما يقبل http (App Transport Security)، فنرجّع الروابط دايمًا https
+  if (/^http:\/\//i.test(url)) return url.replace(/^http:\/\//i, "https://")
+  if (/^https:\/\//i.test(url)) return url
   if (url.startsWith("/")) return `${APP_URL}${url}`
   return url
 }
