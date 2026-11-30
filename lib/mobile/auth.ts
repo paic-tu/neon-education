@@ -120,6 +120,11 @@ export async function rotateRefreshToken(refreshToken: string) {
   return { user, tokens: await signPair(user, payload.sid, nextRid) }
 }
 
+/** يحذف كل جلسات الجوال لمستخدم (بعد تغيير كلمة المرور مثلًا) */
+export async function revokeAllSessions(userId: string) {
+  await db.delete(sessions).where(eq(sessions.userId, userId))
+}
+
 /** تسجيل الخروج: يحذف جلسة هذا الجهاز (توكن الوصول أو الـ refresh كافي لتحديدها) */
 export async function revokeSession(token: { access?: string | null; refresh?: string | null }) {
   const payload =
@@ -181,7 +186,7 @@ export const tooManyRequests = () =>
 
 export type ApiErrorCode =
   | "invalid_credentials" | "email_taken" | "unauthorized" | "not_found" | "not_entitled"
-  | "already_owned" | "validation_failed" | "rate_limited" | "server_error"
+  | "already_owned" | "validation_failed" | "rate_limited" | "server_error" | "phone_taken" | "invalid_code"
 
 export function apiError(code: ApiErrorCode, message: string, status: number, fields?: Record<string, string>) {
   return NextResponse.json({ code, message, ...(fields ? { fields } : {}) }, { status })

@@ -222,6 +222,8 @@ export function toMe(user: MobileUserRow, stats?: { learningHours: number; compl
     track: user.headline || null,
     memberSince: user.createdAt ? String(new Date(user.createdAt).getFullYear()) : null,
     onboarded: Boolean(mobile.onboarding),
+    emailVerified: Boolean(mobile.emailVerifiedAt),
+    phoneNumber: user.phoneNumber ?? null,
     stats: stats ?? null,
     preferences: {
       appearance: mobile.appearance ?? "system",
