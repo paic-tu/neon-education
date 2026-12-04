@@ -17,6 +17,19 @@ import {
 import { relations, sql } from "drizzle-orm"
 import type { EventAddOn, SelectedEventAddOn } from "@/lib/event-add-ons"
 
+export const neonEraPoll = pgTable("neon_era_poll", {
+  id: integer("id").primaryKey(),
+  isOpen: boolean("is_open").notNull().default(false),
+  closesAt: timestamp("closes_at", { withTimezone: true }),
+}, t => [check("neon_era_poll_id_check", sql`${t.id} = 1`)])
+
+export const neonEraVotes = pgTable("neon_era_votes", {
+  voterId: uuid("voter_id").primaryKey().references(() => users.id),
+  fullName: varchar("full_name", {length: 120}).notNull(),
+  project: varchar("project", {length: 16}).notNull(),
+  createdAt: timestamp("created_at", {withTimezone: true}).notNull().defaultNow(),
+}, t => [check("neon_era_votes_project_check", sql`${t.project} IN ('oasis','endosens','aquaventure','myelink','mirsad','awj','wathq')`)])
+
 // Enums
 export const roleEnum = pgEnum("role", ["student", "instructor", "admin", "manager", "support", "event_staff"])
 export const difficultyEnum = pgEnum("difficulty", ["beginner", "intermediate", "advanced"])

@@ -13,6 +13,7 @@ import { getAllStoreItems } from "@/lib/db/queries"
 import { ShoppingCart, Package, Ticket, MapPin, CreditCard, Loader2 } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import Image from "next/image"
+import Link from "next/link"
 import { addToCartAction } from "@/lib/actions/cart"
 import dynamic from "next/dynamic"
 import { EventCatalogCard, type EventCatalogItem } from "@/components/event-catalog-card"
@@ -93,6 +94,9 @@ export function ProductCatalog({ catalog }: { catalog: "store" | "events" }) {
               ? (isAr ? "اكتشف فعاليات نيون، اطّلع على التفاصيل، واختر تجربة تناسبك." : "Discover Neon events, explore the details, and choose your experience.")
               : (isAr ? "احصل على منتجات منصة نيون" : "Get Neon products")}
           </p>
+          {isEvents && <Link href={`/${language}/events/neon-era/vote`} className="mt-3 inline-block font-semibold text-primary underline">
+            {isAr ? "صوّت لمشروعك المفضل في NEON ERA" : "Vote for your favorite NEON ERA project"}
+          </Link>}
         </div>
         {loading ? (
           <div className="text-center py-16">
