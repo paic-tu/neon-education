@@ -5,9 +5,10 @@ export const eraProjects = [
     ar: "روبوت ذكي ذاتي التشغيل لرصد البيئة والنباتات ودعم حلول التشجير والاستدامة البيئية.",
     en: "An autonomous robot that monitors the environment and plant life to support tree planting and environmental sustainability.",
   }},
-  { id: "endosens", number: "02", name: "EndoSens", icon: HeartPulse, description: {
-    ar: "تطبيق تقني يهتم بصحة المرأة ويساهم في التوعية والكشف المبكر عن الأمراض النسائية وتحليل صور الأشعة.",
-    en: "A women's health app that supports awareness, early detection of gynecological conditions and analysis of medical images.",
+  // Existing ballots reference this ID independently of the project's display name.
+  { id: "endosens", number: "02", name: "NoesisAI", icon: HeartPulse, description: {
+    ar: "مشروع يوظف تقنيات الذكاء الاصطناعي لدعم التقييم النفسي وتعزيز الصحة النفسية الرقمية من خلال حلول تقنية مبتكرة. طُوّر المشروع بأيدي طلاب كلية الحاسبات بجامعة الطائف، وحصل على الميدالية الفضية في معرض ومسابقة سيف العالمية.",
+    en: "NoesisAI uses artificial intelligence to support psychological assessment and improve digital mental health care. Developed by students from the College of Computing at Taif University, the project won a silver medal at the international Seif exhibition and competition.",
   }},
   { id: "aquaventure", number: "03", name: "Aquaventure", icon: Waves, description: {
     ar: "غواصة ذاتية التشغيل مخصصة للاستكشاف والمراقبة وجمع البيانات البحرية.",
