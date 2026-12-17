@@ -9,7 +9,8 @@ export default async function NewCoursePage({ params }: { params: Promise<{ lang
   await requirePermission("courses:write")
 
   const categories = await getAllCategories()
-  const instructors = await getInstructors()
+  const instructors = (await getInstructors()).filter((u: { isActive: boolean }) => u.isActive)
+    .map(({ id, name, email }: { id: string; name: string; email: string }) => ({ id, name, email }))
 
   if (!instructors || instructors.length === 0) {
     return (

@@ -132,7 +132,7 @@ async function tryRedirectToS3(fileId: string, file?: any) {
     return new NextResponse("File storage metadata missing", { status: 500, headers: { "Cache-Control": "no-store" } })
   }
 
-  const filename = safeFilename(String(file?.name || fileId))
+  const filename = String(file?.name || fileId)
   const type = file?.type ? String(file.type) : undefined
   const url = await signGetObjectUrl({ bucket, key, filename, contentType: type })
   return NextResponse.redirect(url, { status: 307 })

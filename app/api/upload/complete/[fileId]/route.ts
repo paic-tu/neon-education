@@ -44,8 +44,8 @@ export async function POST(req: NextRequest, props: { params: Promise<{ fileId: 
       storageBucket: files.storageBucket,
       storageKey: files.storageKey,
       storageUploadId: files.storageUploadId,
-      fileName: files.fileName,
-      mimeType: files.mimeType,
+      fileName: files.name,
+      mimeType: files.type,
     })
     .from(files)
     .where(eq(files.id, fileId))

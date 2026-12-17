@@ -7,8 +7,8 @@ import { z } from "zod"
 import { Form, FormField, FormItem, FormLabel, FormControl, FormMessage, FormDescription } from "@/components/ui/form"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { usePathname, useRouter } from "next/navigation"
-import { useEffect, useMemo, useState } from "react"
+import { useRouter } from "next/navigation"
+import { useMemo, useState } from "react"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select"
@@ -24,12 +24,12 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, Dialog
 import ReactMarkdown from "react-markdown"
 
 const getCourseSchema = (isAr: boolean) => z.object({
-  titleEn: z.string().min(1, isAr ? "العنوان بالإنجليزية مطلوب" : "English title is required"),
-  titleAr: z.string().min(1, isAr ? "العنوان بالعربية مطلوب" : "Arabic title is required"),
-  subtitleEn: z.string().optional().or(z.literal("")),
-  subtitleAr: z.string().optional().or(z.literal("")),
-  descriptionEn: z.string().min(10, isAr ? "الوصف بالإنجليزية يجب أن يكون 10 أحرف على الأقل" : "English description must be at least 10 characters"),
-  descriptionAr: z.string().min(10, isAr ? "الوصف بالعربية يجب أن يكون 10 أحرف على الأقل" : "Arabic description must be at least 10 characters"),
+  titleEn: z.string().trim().min(1, isAr ? "العنوان بالإنجليزية مطلوب" : "English title is required").max(255),
+  titleAr: z.string().trim().min(1, isAr ? "العنوان بالعربية مطلوب" : "Arabic title is required").max(255),
+  subtitleEn: z.string().max(255).optional(),
+  subtitleAr: z.string().max(255).optional(),
+  descriptionEn: z.string().trim().min(10, isAr ? "الوصف بالإنجليزية يجب أن يكون 10 أحرف على الأقل" : "English description must be at least 10 characters"),
+  descriptionAr: z.string().trim().min(10, isAr ? "الوصف بالعربية يجب أن يكون 10 أحرف على الأقل" : "Arabic description must be at least 10 characters"),
   language: z.string().default("ar"),
   requirements: z.array(z.string()).default([]),
   learningOutcomes: z.array(z.string()).default([]),
@@ -38,29 +38,27 @@ const getCourseSchema = (isAr: boolean) => z.object({
   categoryId: z.string().optional().nullable(),
   difficulty: z.enum(["beginner", "intermediate", "advanced"]),
   duration: z.number().int().min(0),
-  price: z.number().min(0),
-  streamProductId: z
-    .string()
-    .optional()
-    .or(z.literal(""))
-    .transform((v) => (v ? v : null))
-    .refine((v) => v === null || z.string().uuid().safeParse(v).success, {
-      message: isAr ? "Stream product_id غير صحيح" : "Invalid Stream product_id",
-    }),
+  price: z.number().finite().min(0).max(99999999.99).multipleOf(0.01),
   isFree: z.boolean().default(false),
   isLive: z.boolean().default(false),
   isPublished: z.boolean().default(false),
   thumbnailUrl: z.string().optional().or(z.literal("")),
   videoUrl: z.string().optional().or(z.literal("")),
-})
+}).refine(d => d.isFree ? d.price === 0 : d.price > 0, { path: ["price"], message: isAr ? "أدخل سعرًا أكبر من صفر للدورة المدفوعة" : "Enter a positive price for a paid course" })
+
+const FormLayout = ({ title, description, children }: { title: string; description: string; children: React.ReactNode }) => (
+  <div className="space-y-6"><div><h2 className="text-2xl font-bold">{title}</h2><p className="mt-1 text-sm text-muted-foreground">{description}</p></div>{children}</div>
+)
 
 export function CourseForm({ categories: initialCategories, instructors, redirectBase, lang = "en" }: CourseFormProps) {
   const router = useRouter()
-  const pathname = usePathname()
+  const [tab, setTab] = useState("basic")
   const { toast } = useToast()
   const [isLoading, setIsLoading] = useState(false)
+  const [uploadingImage, setUploadingImage] = useState(false)
+  const [uploadingVideo, setUploadingVideo] = useState(false)
+  const uploadingMedia = uploadingImage || uploadingVideo
   const [categories, setCategories] = useState<any[]>(initialCategories)
-  const [previewThumbnail, setPreviewThumbnail] = useState<string | null>(null)
   
   const isAr = lang === "ar"
   const courseSchema = getCourseSchema(isAr)
@@ -133,7 +131,6 @@ export function CourseForm({ categories: initialCategories, instructors, redirec
       difficulty: "beginner",
       duration: 0,
       price: 0,
-      streamProductId: null,
       isFree: true,
       isLive: false,
       isPublished: false,
@@ -149,6 +146,7 @@ export function CourseForm({ categories: initialCategories, instructors, redirec
   })
 
   const onSubmit = async (data: z.infer<ReturnType<typeof getCourseSchema>>) => {
+    if (uploadingMedia || isLoading) return
     setIsLoading(true)
 
     try {
@@ -160,6 +158,7 @@ export function CourseForm({ categories: initialCategories, instructors, redirec
 
       if (!response.ok) {
         const error = await response.json()
+        if (error.error === "STREAM_PRODUCT_SYNC_FAILED") throw new Error(isAr ? "تعذّر ربط الدورة بـ Stream. لم تُنشأ الدورة، حاول مجددًا." : "Stream could not link the payment product. The course was not created. Please retry.")
         throw new Error(error.error || "Failed to create course")
       }
 
@@ -179,7 +178,7 @@ export function CourseForm({ categories: initialCategories, instructors, redirec
           router.push(`${redirectBase}/${result.id}`)
         }
       } else {
-        router.push(`/admin/courses/${result.id}`)
+        router.push(`/${lang}/admin/courses/${result.id}`)
       }
     } catch (error) {
       console.error("[v0] Error creating course:", error)
@@ -193,25 +192,15 @@ export function CourseForm({ categories: initialCategories, instructors, redirec
     }
   }
 
-  const FormLayout = ({
-    title,
-    description,
-    children,
-  }: { title: string; description: string; children: React.ReactNode }) => (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold">{title}</h2>
-        <p className="text-sm text-muted-foreground mt-1">{description}</p>
-      </div>
-      {children}
-    </div>
-  )
-
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-        <Tabs defaultValue="basic" className="w-full">
-          <TabsList className="grid w-full grid-cols-6">
+      <form noValidate onSubmit={form.handleSubmit(onSubmit, errors => {
+        const first = Object.keys(errors)[0]
+        setTab(first?.startsWith("description") ? "description" : first === "price" ? "advanced" : "basic")
+        toast({ title: isAr ? "راجع الحقول المحددة" : "Check the highlighted fields", variant: "destructive" })
+      })} className="space-y-6">
+        <Tabs value={tab} onValueChange={next => { if (!uploadingMedia) setTab(next) }} className="w-full">
+          <TabsList className="grid h-auto w-full grid-cols-3 sm:grid-cols-5">
             <TabsTrigger value="basic">
               <FileText className="w-4 h-4 mr-2" />
               {isAr ? "الأساسية" : "Basic"}
@@ -649,6 +638,7 @@ export function CourseForm({ categories: initialCategories, instructors, redirec
                         placeholder="https://example.com/thumbnail.jpg"
                         isAr={isAr}
                         type="image"
+                        onUploadingChange={setUploadingImage}
                       />
                     </FormControl>
                     <FormDescription>
@@ -673,6 +663,7 @@ export function CourseForm({ categories: initialCategories, instructors, redirec
                         placeholder="https://youtube.com/watch?v=..."
                         isAr={isAr}
                         type="video"
+                        onUploadingChange={setUploadingVideo}
                       />
                     </FormControl>
                     <FormDescription>
@@ -705,35 +696,14 @@ export function CourseForm({ categories: initialCategories, instructors, redirec
                             {...field}
                             type="number"
                             step="0.01"
+                            disabled={form.watch("isFree")}
                             min="0"
                             placeholder="0.00"
                             onChange={(e) => field.onChange(Number.parseFloat(e.target.value) || 0)}
                           />
                         </div>
                       </FormControl>
-                      <p className="text-xs text-muted-foreground">{isAr ? "اتركه 0 للدورات المجانية" : "Leave at 0 for free courses"}</p>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="streamProductId"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{isAr ? "Stream product_id" : "Stream product_id"}</FormLabel>
-                      <FormControl>
-                        <Input
-                          value={field.value || ""}
-                          onChange={field.onChange}
-                          placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
-                          dir="ltr"
-                        />
-                      </FormControl>
-                      <p className="text-xs text-muted-foreground">
-                        {isAr ? "مطلوب للدورات المدفوعة عند استخدام Stream items" : "Required for paid courses when using Stream items"}
-                      </p>
+                      <p className="text-xs text-muted-foreground">{isAr ? "للدورة المدفوعة، ألغِ خيار «دورة مجانية» وأدخل السعر. يتم إنشاء منتج Stream وربطه تلقائيًا." : "For a paid course, uncheck Free Course and enter a price. Its Stream product is created and linked automatically."}</p>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -745,7 +715,10 @@ export function CourseForm({ categories: initialCategories, instructors, redirec
                   render={({ field }) => (
                     <FormItem className="flex flex-row items-start space-x-3 space-y-0 mt-8">
                       <FormControl>
-                        <Checkbox checked={field.value} onCheckedChange={field.onChange} />
+                        <Checkbox checked={field.value} onCheckedChange={value => {
+                          field.onChange(value === true)
+                          if (value === true) form.setValue("price", 0, { shouldValidate: true })
+                        }} />
                       </FormControl>
                       <div className="space-y-1 leading-none">
                       <FormLabel>{isAr ? "دورة مجانية" : "Free Course"}</FormLabel>
@@ -793,9 +766,9 @@ export function CourseForm({ categories: initialCategories, instructors, redirec
 
         {/* Action Buttons */}
         <div className="flex gap-4 pt-4 border-t">
-          <Button type="submit" disabled={isLoading} size="lg">
+          <Button type="submit" disabled={isLoading || uploadingMedia} size="lg">
             {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            {isAr ? "إنشاء الدورة" : "Create Course"}
+            {uploadingMedia ? (isAr ? "جارٍ رفع الوسائط…" : "Uploading media…") : (isAr ? "إنشاء الدورة" : "Create Course")}
           </Button>
           <Button type="button" variant="outline" onClick={() => router.back()} disabled={isLoading} size="lg">
             {isAr ? "إلغاء" : "Cancel"}

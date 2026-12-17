@@ -68,7 +68,7 @@ export default async function CourseDetailPage(props: { params: Promise<{ lang: 
   }
 
   const courseAny = course as any
-  const isInstructor = user?.id === courseAny.instructor_id
+  const isInstructor = !!user && user.id === (courseAny.instructorId ?? courseAny.instructor_id)
   const isEnrolled = isEnrolledDB || isInstructor
 
   return (

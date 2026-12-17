@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation"
 import Link from "next/link"
 import Image from "next/image"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader } from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import {
   Breadcrumb,
@@ -19,7 +19,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { useLanguage } from "@/lib/language-context"
 import { useAuth } from "@/lib/auth-context"
 import { t } from "@/lib/i18n"
-import { Clock, BookOpen, Share2, PlayCircle, Lock, Star, ChevronRight, ShoppingCart } from "lucide-react"
+import { Clock, BookOpen, Share2, PlayCircle, Lock, Star, ChevronRight } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 
 import { enrollAction, addToCartAction, checkoutAction } from "@/lib/actions"
@@ -57,7 +57,7 @@ export function CourseDetailClient({ course, initialBookmarked, initialEnrolled 
   const learningOutcomes = getProp(course, "learningOutcomes", "learning_outcomes") || []
   const requirements = getProp(course, "requirements", "requirements") || []
   const modules = getProp(course, "modules", "modules") || []
-  const lessons = getProp(course, "lessons", "lessons") || []
+  const lessons = modules.length ? modules.flatMap((m: any) => m.lessons ?? []) : (course.lessons ?? [])
   const duration = getProp(course, "duration", "duration") || 0
   const rating = getProp(course, "rating", "rating")
   const level = getProp(course, "difficulty", "difficulty")
@@ -89,9 +89,12 @@ export function CourseDetailClient({ course, initialBookmarked, initialEnrolled 
     return url
   }
 
-  const handleShare = () => {
+  const handleShare = async () => {
     const url = window.location.href
-    navigator.clipboard.writeText(url)
+    try { await navigator.clipboard.writeText(url) } catch {
+      toast({ title: language === "ar" ? "رابط الدورة" : "Course link", description: url })
+      return
+    }
     toast({
       title: t("copiedToClipboard", language),
       description: url,
@@ -225,70 +228,47 @@ export function CourseDetailClient({ course, initialBookmarked, initialEnrolled 
   const formatDuration = (minutes: number) => {
     const hours = Math.floor(minutes / 60)
     const mins = minutes % 60
-    if (hours > 0) {
-      return `${hours}h ${mins}min`
-    }
-    return `${mins}min`
+    return [hours ? `${hours} ${language === "ar" ? "س" : "h"}` : "", mins ? `${mins} ${language === "ar" ? "د" : "min"}` : ""].filter(Boolean).join(" ")
   }
 
+  const ar = language === "ar"
+  const levelLabel = ({ beginner: ar ? "مبتدئ" : "Beginner", intermediate: ar ? "متوسط" : "Intermediate", advanced: ar ? "متقدم" : "Advanced" } as Record<string,string>)[level]
+  const categoryName = ar ? course.category?.nameAr : course.category?.nameEn
   return (
-    <main className="relative min-h-screen pb-20">
-      {/* Background Effect */}
-      <div className="fixed inset-0 pointer-events-none starfield-light">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-primary/5 via-transparent to-transparent" />
-      </div>
-
-      {/* Breadcrumb */}
-      <div className="border-b bg-background/80 backdrop-blur-md sticky top-0 z-40">
-        <div className="container mx-auto px-4 py-4">
+    <main dir={ar ? "rtl" : "ltr"} className="relative mx-auto min-h-screen max-w-7xl px-4 pb-20 pt-20 sm:px-6 sm:pt-24">
+      <div className="py-4">
           <Breadcrumb>
             <BreadcrumbList>
               <BreadcrumbItem>
                 <BreadcrumbLink href={`/${language}/courses`}>{t("courses", language)}</BreadcrumbLink>
               </BreadcrumbItem>
               <BreadcrumbSeparator>
-                <ChevronRight className="h-4 w-4" />
+                <ChevronRight className="h-4 w-4 rtl:rotate-180" />
               </BreadcrumbSeparator>
               <BreadcrumbItem>
                 <BreadcrumbPage className="font-semibold">{title}</BreadcrumbPage>
               </BreadcrumbItem>
             </BreadcrumbList>
           </Breadcrumb>
-        </div>
       </div>
-
-      <div className="container mx-auto px-4 py-8">
-        <div className="grid lg:grid-cols-3 gap-8">
-          {/* Left Column: Course Content */}
-          <div className="lg:col-span-2 space-y-8">
-            {/* Header Mobile Only (visible on small screens) */}
-            <div className="lg:hidden space-y-4">
-              <h1 className="text-3xl font-bold text-balance">{title}</h1>
-              <p className="text-muted-foreground text-lg">{subtitle}</p>
-              <div className="flex flex-wrap items-center gap-3 text-sm">
-                <Badge variant="secondary" className="gap-1">
-                  <BookOpen className="h-3.5 w-3.5" />
-                  {lessons.length} {t("lessons", language)}
-                </Badge>
-                <Badge variant="secondary" className="gap-1">
-                  <Clock className="h-3.5 w-3.5" />
-                  {formatDuration(duration)}
-                </Badge>
-                {rating && (
-                  <Badge variant="secondary" className="gap-1">
-                    <Star className="h-3.5 w-3.5 fill-yellow-400 text-yellow-400" />
-                    {rating}
-                  </Badge>
-                )}
-              </div>
-            </div>
-
-            {/* Video Player / Thumbnail */}
-            <div className="rounded-xl overflow-hidden border bg-card shadow-sm aspect-video relative group">
+      <header className="relative isolate grid items-center gap-7 overflow-hidden rounded-3xl border border-violet-200 bg-gradient-to-br from-violet-50 via-background to-teal-50 p-6 sm:p-9 lg:grid-cols-[1.1fr_1fr] lg:p-12 dark:border-violet-400/20 dark:from-[#211c40] dark:to-[#102629]">
+        <div aria-hidden="true" className="pointer-events-none absolute -start-32 -top-48 -z-10 size-96 rounded-full border border-primary/10 ring-[40px] ring-primary/5" />
+        <div className="min-w-0 space-y-5">
+          <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-violet-800 dark:text-violet-200"><bdi className="tracking-[0.2em]">NEON EDUCATION</bdi>{categoryName && <Badge variant="secondary">{categoryName}</Badge>}</div>
+          <h1 className="break-words text-3xl font-bold leading-tight sm:text-5xl">{title}</h1>
+          {subtitle && <p className="max-w-xl break-words text-lg leading-relaxed text-muted-foreground">{subtitle}</p>}
+          <div className="flex flex-wrap gap-2">
+            {levelLabel && <Badge variant="outline">{levelLabel}</Badge>}
+            {duration > 0 && <Badge variant="outline"><Clock />{formatDuration(duration)}</Badge>}
+            {lessons.length > 0 && <Badge variant="outline"><BookOpen />{lessons.length} {t("lessons", language)}</Badge>}
+            {Number(rating) > 0 && <Badge variant="outline"><Star />{Number(rating).toFixed(1)}</Badge>}
+          </div>
+          {instructorName && <div className="flex items-center gap-3"><Avatar className="size-10"><AvatarImage src={instructorAvatar} /><AvatarFallback>{instructorName[0]}</AvatarFallback></Avatar><div><p className="text-xs text-muted-foreground">{t("instructor", language)}</p><p className="font-semibold">{instructorName}</p></div></div>}
+        </div>
+            <div className="group relative aspect-video overflow-hidden rounded-2xl border bg-card shadow-md">
               {!isPlaying ? (
                 <div 
                   className={`w-full h-full relative ${videoUrl ? "cursor-pointer" : ""}`}
-                  onClick={() => { if (videoUrl) setIsPlaying(true) }}
                 >
                   {thumbnailUrl ? (
                     <Image
@@ -299,22 +279,22 @@ export function CourseDetailClient({ course, initialBookmarked, initialEnrolled 
                       unoptimized
                     />
                   ) : (
-                    <div className="w-full h-full bg-muted flex items-center justify-center">
-                      <PlayCircle className="w-16 h-16 text-muted-foreground/50" />
+                    <div aria-hidden="true" className="relative grid h-full place-content-center gap-3 overflow-hidden bg-gradient-to-br from-slate-950 via-violet-950 to-teal-900 text-center text-violet-100">
+                      <div className="absolute -end-12 -top-24 size-72 rounded-full border border-cyan-200/25 ring-[32px] ring-white/5" />
+                      <BookOpen className="mx-auto size-10" /><bdi className="text-xs font-semibold tracking-[0.3em]">NEON EDUCATION</bdi>
                     </div>
                   )}
                   {videoUrl && (
-                    <div className="absolute inset-0 bg-black/40 group-hover:bg-black/50 transition-colors flex items-center justify-center">
-                      <div className="w-16 h-16 rounded-full bg-background/90 flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
-                        <Play className="w-6 h-6 ml-1 text-primary fill-current" />
-                      </div>
-                    </div>
+                    <button type="button" onClick={() => setIsPlaying(true)} className="absolute inset-0 flex items-end justify-start bg-gradient-to-t from-black/70 via-transparent to-transparent p-4 focus-visible:outline-offset-[-4px]">
+                      <span className="flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-slate-900"><Play className="size-4 fill-current" />{ar ? "شاهد مقدمة الدورة" : "Watch course preview"}</span>
+                    </button>
                   )}
                 </div>
               ) : (
                 <div className="w-full h-full bg-black">
                   {videoUrl && (videoUrl.includes("youtube.com") || videoUrl.includes("youtu.be") || videoUrl.includes("vimeo.com")) ? (
                     <iframe
+                      title={ar ? "مقدمة الدورة" : "Course preview"}
                       src={getEmbedUrl(videoUrl) || ""}
                       className="w-full h-full"
                       allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
@@ -331,10 +311,12 @@ export function CourseDetailClient({ course, initialBookmarked, initialEnrolled 
                 </div>
               )}
             </div>
-
+      </header>
+      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(280px,350px)]">
+          <div className="order-2 min-w-0 rounded-3xl border bg-card p-4 shadow-sm sm:p-7 lg:order-1">
             {/* Tabs for Content */}
             <Tabs defaultValue="overview" className="w-full">
-              <TabsList className="w-full justify-start overflow-x-auto h-auto p-1 bg-muted/50">
+              <TabsList className="grid h-auto w-full grid-cols-3 rounded-xl bg-muted p-1 [&>button]:px-1">
                 <TabsTrigger value="overview" className="px-6 py-2.5">{language === "ar" ? "نظرة عامة" : "Overview"}</TabsTrigger>
                 <TabsTrigger value="curriculum" className="px-6 py-2.5">{language === "ar" ? "المنهج" : "Curriculum"}</TabsTrigger>
                 <TabsTrigger value="instructor" className="px-6 py-2.5">{t("instructor", language)}</TabsTrigger>
@@ -344,7 +326,7 @@ export function CourseDetailClient({ course, initialBookmarked, initialEnrolled 
                  {/* Description */}
                 <div className="prose dark:prose-invert max-w-none">
                    <h3 className="text-xl font-bold mb-4">{t("description", language)}</h3>
-                   <p className="whitespace-pre-wrap leading-relaxed text-muted-foreground">{description}</p>
+                   <p className="whitespace-pre-wrap break-words leading-8 text-muted-foreground">{description}</p>
                 </div>
 
                 {/* What You Will Learn */}
@@ -391,7 +373,7 @@ export function CourseDetailClient({ course, initialBookmarked, initialEnrolled 
                   </div>
                   
                   {modules.length > 0 ? (
-                    <Accordion type="multiple" defaultValue={modules.map((m: any) => m.id)} className="w-full">
+                    <Accordion type="multiple" defaultValue={[modules[0].id]} className="w-full">
                       {modules.map((module: any, index: number) => (
                         <AccordionItem key={module.id} value={module.id} className="border-b last:border-0">
                           <AccordionTrigger className="px-4 hover:no-underline hover:bg-muted/50">
@@ -425,6 +407,7 @@ export function CourseDetailClient({ course, initialBookmarked, initialEnrolled 
                     </Accordion>
                   ) : (
                     <div className="divide-y">
+                      {!lessons.length && <p className="p-5 text-sm text-muted-foreground">{ar ? "لم تُضف دروس إلى المنهج بعد." : "No lessons have been added yet."}</p>}
                       {lessons.map((lesson: any) => (
                         <div key={lesson.id} className="flex items-center justify-between p-4 hover:bg-muted/30">
                           <div className="flex items-center gap-3">
@@ -455,7 +438,7 @@ export function CourseDetailClient({ course, initialBookmarked, initialEnrolled 
                              <h3 className="text-xl font-bold">{instructorName}</h3>
                              <p className="text-muted-foreground text-sm">{instructor?.headline}</p>
                              <p className="text-sm leading-relaxed mt-4">
-                                {instructor?.bio || "No bio available."}
+                                {instructor?.bio || (ar ? "لم تُضف نبذة عن المدرب بعد." : "No instructor biography has been added yet.")}
                              </p>
                           </div>
                        </div>
@@ -466,33 +449,10 @@ export function CourseDetailClient({ course, initialBookmarked, initialEnrolled 
           </div>
 
           {/* Right Column: Sidebar (Sticky) */}
-          <div className="lg:col-span-1">
-            <div className="sticky top-24 space-y-6">
-              {/* Desktop Header Info */}
-              <div className="hidden lg:block space-y-4 mb-6">
-                 <h1 className="text-3xl font-bold leading-tight">{title}</h1>
-                 <p className="text-muted-foreground">{subtitle}</p>
-                 <div className="flex flex-wrap gap-2 text-sm">
-                    {rating && (
-                       <div className="flex items-center text-yellow-500 font-medium">
-                          <Star className="w-4 h-4 fill-current mr-1" />
-                          {rating}
-                       </div>
-                    )}
-                    <div className="flex items-center text-muted-foreground">
-                       <Clock className="w-4 h-4 mr-1" />
-                       {formatDuration(duration)}
-                    </div>
-                    <div className="flex items-center text-muted-foreground">
-                       <BookOpen className="w-4 h-4 mr-1" />
-                       {lessons.length} {t("lessons", language)}
-                    </div>
-                 </div>
-              </div>
-
-              {/* Action Card */}
-              <Card className="border-primary/20 shadow-lg overflow-hidden">
+          <aside className="order-1 min-w-0 lg:sticky lg:top-24 lg:order-2">
+              <Card className="overflow-hidden rounded-3xl border-primary/20 border-t-4 border-t-primary py-0 shadow-sm">
                 <CardContent className="p-6 space-y-6">
+                   <h2 className="text-sm font-semibold text-muted-foreground">{ar ? "التسجيل في الدورة" : "Course enrollment"}</h2>
                    <div className="flex items-baseline gap-2">
                       {isFree ? (
                          <span className="text-3xl font-bold text-green-600">{language === "ar" ? "مجاني" : "Free"}</span>
@@ -530,30 +490,14 @@ export function CourseDetailClient({ course, initialBookmarked, initialEnrolled 
                            )}
                         </>
                       )}
-                      <p className="text-xs text-center text-muted-foreground">
-                         {language === "ar" ? "ضمان استرداد الأموال لمدة 30 يومًا" : "30-Day Money-Back Guarantee"}
-                      </p>
                    </div>
-
-                   <div className="space-y-3 pt-4 border-t">
-                      <h4 className="font-semibold text-sm">{language === "ar" ? "تحتوي هذه الدورة على:" : "This course includes:"}</h4>
-                      <ul className="space-y-2 text-sm text-muted-foreground">
-                         <li className="flex items-center gap-2">
-                            <PlayCircle className="w-4 h-4" /> {formatDuration(duration)} {language === "ar" ? "فيديو عند الطلب" : "on-demand video"}
-                         </li>
-                         <li className="flex items-center gap-2">
-                            <FileText className="w-4 h-4" /> {lessons.length} {language === "ar" ? "درس" : "lessons"}
-                         </li>
-                         <li className="flex items-center gap-2">
-                            <CheckCircle2 className="w-4 h-4" /> {language === "ar" ? "وصول مدى الحياة" : "Full lifetime access"}
-                         </li>
-                      </ul>
+                   <div className="flex flex-wrap gap-2 border-t pt-4">
+                     <Button variant="ghost" size="sm" onClick={handleShare}><Share2 />{ar ? "مشاركة الدورة" : "Share course"}</Button>
+                     {user && <BookmarkButton courseId={course.id} initialBookmarked={initialBookmarked} variant="ghost" size="sm" showLabel />}
                    </div>
                 </CardContent>
               </Card>
-            </div>
-          </div>
-        </div>
+          </aside>
       </div>
 
     </main>
