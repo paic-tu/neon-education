@@ -230,11 +230,21 @@ export function LessonContent({ lesson, lang, userId, initialNotes = [], quiz, q
     const isVimeo = typeof videoUrl === "string" && videoUrl.includes("vimeo.com")
     
     return (
-      <div className="space-y-6">
-        <div className="aspect-video bg-black rounded-lg overflow-hidden relative group">
+      <div className="space-y-4 sm:space-y-6">
+        <section className="overflow-hidden rounded-2xl border border-violet-400/20 bg-slate-950 text-white shadow-lg sm:rounded-3xl">
+        <header className="flex items-center justify-between gap-3 bg-gradient-to-l from-violet-950 via-slate-900 to-slate-950 px-4 py-3 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <PlayCircle aria-hidden="true" className="size-8 shrink-0 text-violet-300" />
+            <div className="min-w-0"><p className="text-[10px] font-semibold tracking-[0.2em] text-violet-200">NEON EDUCATION</p>
+              <h1 className="break-words text-lg font-bold leading-snug sm:text-2xl">{getTitle(lesson)}</h1></div>
+          </div>
+          {lesson.durationMinutes > 0 && <span className="flex shrink-0 items-center gap-1 rounded-full border border-white/20 px-2 py-1 text-xs"><Clock className="size-3" />{lesson.durationMinutes} {isAr ? "د" : "min"}</span>}
+        </header>
+        <div className="relative aspect-video overflow-hidden bg-black">
           {videoUrl ? (
             isYouTube ? (
               <iframe
+                title={getTitle(lesson)}
                 src={`/api/lessons/${encodeURIComponent(String(lesson.id))}/embed`}
                 className="absolute inset-0 w-full h-full"
                 allow="autoplay; encrypted-media; picture-in-picture"
@@ -242,6 +252,7 @@ export function LessonContent({ lesson, lang, userId, initialNotes = [], quiz, q
               />
             ) : isVimeo ? (
                <iframe 
+                 title={getTitle(lesson)}
                  src={getEmbedUrl(videoUrl) || ""} 
                  className="absolute inset-0 w-full h-full" 
                  allowFullScreen 
@@ -251,6 +262,11 @@ export function LessonContent({ lesson, lang, userId, initialNotes = [], quiz, q
                 ref={videoRef}
                 src={videoUrl} 
                 controls 
+                playsInline
+                preload="metadata"
+                controlsList="nodownload noremoteplayback"
+                disableRemotePlayback
+                onContextMenu={event => event.preventDefault()}
                 className="w-full h-full"
                 poster={getProp(lesson, "thumbnailUrl", "thumbnail_url")}
               />
@@ -259,22 +275,24 @@ export function LessonContent({ lesson, lang, userId, initialNotes = [], quiz, q
             <div className="w-full h-full flex items-center justify-center text-white/50">
               <div className="text-center">
                 <PlayCircle className="h-16 w-16 mx-auto mb-4 opacity-50" />
-                <p>Video content unavailable</p>
+                <p>{isAr ? "الفيديو غير متاح حاليًا" : "Video currently unavailable"}</p>
               </div>
             </div>
           )}
+          {videoUrl && userId && <bdi aria-hidden="true" className="pointer-events-none absolute end-3 top-3 select-none rounded bg-black/40 px-2 py-1 font-mono text-[10px] tracking-wider text-white/75">NEON · {userId.slice(-8)}</bdi>}
         </div>
+        </section>
         
-        <Tabs defaultValue="overview" className="w-full" dir={isAr ? "rtl" : "ltr"}>
-          <TabsList className="grid w-full grid-cols-2">
+        <Tabs defaultValue="overview" className="min-w-0 rounded-2xl border bg-card p-4 shadow-sm sm:p-6" dir={isAr ? "rtl" : "ltr"}>
+          <TabsList className="grid h-auto w-full grid-cols-2 rounded-xl p-1 [&>button]:min-h-10">
             <TabsTrigger value="overview">{isAr ? "نظرة عامة" : "Overview"}</TabsTrigger>
             <TabsTrigger value="notes">{isAr ? "الملاحظات" : "Notes"}</TabsTrigger>
           </TabsList>
           
           <TabsContent value="overview" className="mt-6 text-start">
-            <h1 className="text-2xl font-bold mb-2">{getTitle(lesson)}</h1>
+            <h2 className="mb-2 text-lg font-bold">{isAr ? "عن هذا الدرس" : "About this lesson"}</h2>
             <div className="prose dark:prose-invert max-w-none mb-6">
-              <p>{isAr ? getProp(lesson, "descriptionAr", "description_ar") : getProp(lesson, "descriptionEn", "description_en")}</p>
+              <p className="whitespace-pre-line break-words leading-8 text-muted-foreground">{(isAr ? getProp(lesson, "descriptionAr", "description_ar") : getProp(lesson, "descriptionEn", "description_en")) || (!getContent(lesson) && (isAr ? "شاهد شرح الدرس وسجّل النقاط المهمة في تبويب الملاحظات." : "Watch the lesson and save key points in the Notes tab."))}</p>
             </div>
             {getContent(lesson) && (
               <div className="prose dark:prose-invert max-w-none border-t pt-6">

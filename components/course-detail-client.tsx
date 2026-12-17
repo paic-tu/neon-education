@@ -19,7 +19,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { useLanguage } from "@/lib/language-context"
 import { useAuth } from "@/lib/auth-context"
 import { t } from "@/lib/i18n"
-import { Clock, BookOpen, Share2, PlayCircle, Lock, Star, ChevronRight } from "lucide-react"
+import { Clock, BookOpen, Share2, PlayCircle, Lock, Star, ChevronRight, ShoppingCart } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 
 import { enrollAction, addToCartAction, checkoutAction } from "@/lib/actions"
@@ -235,28 +235,32 @@ export function CourseDetailClient({ course, initialBookmarked, initialEnrolled 
   const levelLabel = ({ beginner: ar ? "مبتدئ" : "Beginner", intermediate: ar ? "متوسط" : "Intermediate", advanced: ar ? "متقدم" : "Advanced" } as Record<string,string>)[level]
   const categoryName = ar ? course.category?.nameAr : course.category?.nameEn
   return (
-    <main dir={ar ? "rtl" : "ltr"} className="relative mx-auto min-h-screen max-w-7xl px-4 pb-20 pt-20 sm:px-6 sm:pt-24">
-      <div className="py-4">
+    <main dir={ar ? "rtl" : "ltr"} className="relative mx-auto min-h-screen max-w-7xl px-3 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-20 sm:px-6 sm:pb-20 sm:pt-24">
+      <div className="flex min-w-0 items-center justify-between gap-2 py-2 sm:py-4">
           <Breadcrumb>
             <BreadcrumbList>
               <BreadcrumbItem>
                 <BreadcrumbLink href={`/${language}/courses`}>{t("courses", language)}</BreadcrumbLink>
               </BreadcrumbItem>
-              <BreadcrumbSeparator>
+              <BreadcrumbSeparator className="max-sm:hidden">
                 <ChevronRight className="h-4 w-4 rtl:rotate-180" />
               </BreadcrumbSeparator>
-              <BreadcrumbItem>
+              <BreadcrumbItem className="max-sm:hidden">
                 <BreadcrumbPage className="font-semibold">{title}</BreadcrumbPage>
               </BreadcrumbItem>
             </BreadcrumbList>
           </Breadcrumb>
+          <div className="flex shrink-0 items-center gap-1">
+            <Button variant="ghost" size="sm" onClick={handleShare} className="min-h-11"><Share2 />{ar ? "مشاركة" : "Share"}</Button>
+            {user && <BookmarkButton courseId={course.id} initialBookmarked={initialBookmarked} variant="ghost" size="sm" className="min-h-11" showLabel />}
+          </div>
       </div>
-      <header className="relative isolate grid items-center gap-7 overflow-hidden rounded-3xl border border-violet-200 bg-gradient-to-br from-violet-50 via-background to-teal-50 p-6 sm:p-9 lg:grid-cols-[1.1fr_1fr] lg:p-12 dark:border-violet-400/20 dark:from-[#211c40] dark:to-[#102629]">
+      <header className="relative isolate grid items-center overflow-hidden rounded-3xl border border-violet-200 bg-gradient-to-br from-violet-50 via-background to-teal-50 sm:gap-7 sm:p-9 lg:grid-cols-[1.1fr_1fr] lg:p-12 dark:border-violet-400/20 dark:from-[#211c40] dark:to-[#102629]">
         <div aria-hidden="true" className="pointer-events-none absolute -start-32 -top-48 -z-10 size-96 rounded-full border border-primary/10 ring-[40px] ring-primary/5" />
-        <div className="min-w-0 space-y-5">
+        <div className="min-w-0 space-y-3 px-5 py-5 sm:space-y-5 sm:p-0">
           <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-violet-800 dark:text-violet-200"><bdi className="tracking-[0.2em]">NEON EDUCATION</bdi>{categoryName && <Badge variant="secondary">{categoryName}</Badge>}</div>
-          <h1 className="break-words text-3xl font-bold leading-tight sm:text-5xl">{title}</h1>
-          {subtitle && <p className="max-w-xl break-words text-lg leading-relaxed text-muted-foreground">{subtitle}</p>}
+          <h1 className="break-words text-[1.65rem] font-bold leading-snug sm:text-5xl">{title}</h1>
+          {subtitle && <p className="max-w-xl break-words text-base leading-relaxed text-muted-foreground sm:text-lg">{subtitle}</p>}
           <div className="flex flex-wrap gap-2">
             {levelLabel && <Badge variant="outline">{levelLabel}</Badge>}
             {duration > 0 && <Badge variant="outline"><Clock />{formatDuration(duration)}</Badge>}
@@ -265,7 +269,7 @@ export function CourseDetailClient({ course, initialBookmarked, initialEnrolled 
           </div>
           {instructorName && <div className="flex items-center gap-3"><Avatar className="size-10"><AvatarImage src={instructorAvatar} /><AvatarFallback>{instructorName[0]}</AvatarFallback></Avatar><div><p className="text-xs text-muted-foreground">{t("instructor", language)}</p><p className="font-semibold">{instructorName}</p></div></div>}
         </div>
-            <div className="group relative aspect-video overflow-hidden rounded-2xl border bg-card shadow-md">
+            <div className={`group relative order-first overflow-hidden border-b bg-card sm:order-none sm:aspect-video sm:rounded-2xl sm:border sm:shadow-md ${thumbnailUrl || videoUrl ? "aspect-video" : "aspect-[3/1]"}`}>
               {!isPlaying ? (
                 <div 
                   className={`w-full h-full relative ${videoUrl ? "cursor-pointer" : ""}`}
@@ -305,6 +309,7 @@ export function CourseDetailClient({ course, initialBookmarked, initialEnrolled 
                       src={videoUrl}
                       className="w-full h-full"
                       controls
+                      playsInline
                       autoPlay
                     />
                   )}
@@ -312,11 +317,11 @@ export function CourseDetailClient({ course, initialBookmarked, initialEnrolled 
               )}
             </div>
       </header>
-      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(280px,350px)]">
+      <div className="mt-4 grid items-start gap-6 sm:mt-6 lg:grid-cols-[minmax(0,1fr)_minmax(280px,350px)]">
           <div className="order-2 min-w-0 rounded-3xl border bg-card p-4 shadow-sm sm:p-7 lg:order-1">
             {/* Tabs for Content */}
             <Tabs defaultValue="overview" className="w-full">
-              <TabsList className="grid h-auto w-full grid-cols-3 rounded-xl bg-muted p-1 [&>button]:px-1">
+              <TabsList className="grid h-auto w-full grid-cols-3 rounded-xl bg-muted p-1 [&>button]:min-h-11 [&>button]:px-1">
                 <TabsTrigger value="overview" className="px-6 py-2.5">{language === "ar" ? "نظرة عامة" : "Overview"}</TabsTrigger>
                 <TabsTrigger value="curriculum" className="px-6 py-2.5">{language === "ar" ? "المنهج" : "Curriculum"}</TabsTrigger>
                 <TabsTrigger value="instructor" className="px-6 py-2.5">{t("instructor", language)}</TabsTrigger>
@@ -449,20 +454,22 @@ export function CourseDetailClient({ course, initialBookmarked, initialEnrolled 
           </div>
 
           {/* Right Column: Sidebar (Sticky) */}
-          <aside className="order-1 min-w-0 lg:sticky lg:top-24 lg:order-2">
-              <Card className="overflow-hidden rounded-3xl border-primary/20 border-t-4 border-t-primary py-0 shadow-sm">
-                <CardContent className="p-6 space-y-6">
-                   <h2 className="text-sm font-semibold text-muted-foreground">{ar ? "التسجيل في الدورة" : "Course enrollment"}</h2>
-                   <div className="flex items-baseline gap-2">
+          <aside aria-label={ar ? "التسجيل في الدورة" : "Course enrollment"} className="fixed inset-x-0 bottom-0 z-40 order-1 min-w-0 sm:static sm:z-auto lg:sticky lg:top-24 lg:order-2">
+              <Card className="gap-0 rounded-none border-x-0 border-b-0 border-t border-primary/20 bg-card py-0 shadow-[0_-6px_28px_rgba(0,0,0,0.08)] sm:rounded-3xl sm:border sm:border-t-4 sm:border-t-primary sm:shadow-sm">
+                <CardContent className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 px-4 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] sm:block sm:space-y-6 sm:p-6">
+                   <div>
+                   <h2 className="text-xs font-semibold text-muted-foreground sm:text-sm">{ar ? "التسجيل في الدورة" : "Course enrollment"}</h2>
+                   <div className="flex items-baseline gap-2 sm:mt-4">
                       {isFree ? (
-                         <span className="text-3xl font-bold text-green-600">{language === "ar" ? "مجاني" : "Free"}</span>
+                         <span className="text-xl font-bold text-emerald-700 sm:text-3xl dark:text-emerald-400">{language === "ar" ? "مجاني" : "Free"}</span>
                       ) : (
                          <div className="space-y-1">
-                            <span className="text-3xl font-bold">
+                            <span className="text-lg font-bold tabular-nums sm:text-3xl">
                               {price} {language === "ar" ? "ر.س" : "SAR"}
                             </span>
                          </div>
                       )}
+                   </div>
                    </div>
 
                    <div className="space-y-3">
@@ -479,21 +486,17 @@ export function CourseDetailClient({ course, initialBookmarked, initialEnrolled 
                                  {loading ? (language === "ar" ? "جاري التسجيل..." : "Enrolling...") : (language === "ar" ? "سجل الآن مجاناً" : "Enroll for Free")}
                               </Button>
                            ) : (
-                              <div className="space-y-2">
-                                 <Button className="w-full text-lg h-12" onClick={handleAddToCart} disabled={addingToCart}>
-                                    {addingToCart ? (language === "ar" ? "جاري الإضافة..." : "Adding...") : (language === "ar" ? "أضف للسلة" : "Add to Cart")}
+                              <div className="flex items-center gap-2 sm:block sm:space-y-2">
+                                 <Button aria-label={ar ? "أضف للسلة" : "Add to Cart"} className="size-11 shrink-0 rounded-xl max-sm:border max-sm:bg-secondary max-sm:text-secondary-foreground sm:h-12 sm:w-full sm:text-lg" onClick={handleAddToCart} disabled={addingToCart || loading}>
+                                    <ShoppingCart className="sm:hidden" /><span className="max-sm:sr-only">{addingToCart ? (language === "ar" ? "جاري الإضافة..." : "Adding...") : (language === "ar" ? "أضف للسلة" : "Add to Cart")}</span>
                                  </Button>
-                                 <Button variant="outline" className="w-full" onClick={handleBuyNow} disabled={loading}>
+                                 <Button className="min-h-11 flex-1 rounded-xl sm:w-full" onClick={handleBuyNow} disabled={loading || addingToCart}>
                                     {language === "ar" ? "شراء الآن" : "Buy Now"}
                                  </Button>
                               </div>
                            )}
                         </>
                       )}
-                   </div>
-                   <div className="flex flex-wrap gap-2 border-t pt-4">
-                     <Button variant="ghost" size="sm" onClick={handleShare}><Share2 />{ar ? "مشاركة الدورة" : "Share course"}</Button>
-                     {user && <BookmarkButton courseId={course.id} initialBookmarked={initialBookmarked} variant="ghost" size="sm" showLabel />}
                    </div>
                 </CardContent>
               </Card>

@@ -1,8 +1,9 @@
 import Link from "next/link"
 import { redirect } from "next/navigation"
-import { and, eq, isNotNull } from "drizzle-orm"
+import { and, eq } from "drizzle-orm"
 import { db } from "@/lib/db"
-import { cartItems, carts, enrollments, orderItems, orders } from "@/lib/db/schema"
+import { cartItems, carts, orderItems, orders } from "@/lib/db/schema"
+import { activateOrderCourses } from "@/lib/payments/activate-order-courses"
 import { getCurrentUser } from "@/lib/auth"
 import { NavBar } from "@/components/nav-bar"
 import { SiteFooter } from "@/components/site-footer"
@@ -86,26 +87,6 @@ export default async function StreamCheckoutSuccessPage(props: {
         .returning({ id: orders.id })
 
       if (updated.length) {
-        const items = await db.query.orderItems.findMany({
-          where: and(eq(orderItems.orderId, order.id), isNotNull(orderItems.courseId)),
-          columns: { courseId: true },
-        })
-
-        for (const it of items) {
-          if (!it.courseId) continue
-          const existing = await db.query.enrollments.findFirst({
-            where: and(eq(enrollments.userId, user.id), eq(enrollments.courseId, it.courseId)),
-            columns: { id: true },
-          })
-          if (!existing) {
-            await db.insert(enrollments).values({
-              userId: user.id,
-              courseId: it.courseId,
-              status: "active",
-            })
-          }
-        }
-
         const cart = await db.query.carts.findFirst({
           where: eq(carts.userId, user.id),
           columns: { id: true },
@@ -127,6 +108,7 @@ export default async function StreamCheckoutSuccessPage(props: {
     }
   }
 
+  if (order && resolvedStatus === "paid" && hasCourseItems) await activateOrderCourses(db, order.id)
   if (order && resolvedStatus === "paid" && hasEventItems) {
     await issueEventTickets(order.id)
     // صفحة التذكرة ترسل الإيصال في الخلفية حتى لا يتأخر ظهور الباركود.

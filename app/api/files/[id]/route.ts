@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server"
 import { db } from "@/lib/db"
-import { fileChunks, files } from "@/lib/db/schema"
-import { and, eq } from "drizzle-orm"
+import { courses, fileChunks, files, lessons, modules } from "@/lib/db/schema"
+import { and, eq, sql } from "drizzle-orm"
+import { getCurrentUser } from "@/lib/auth"
+import { getMobileUser } from "@/lib/mobile/auth"
+import { checkEnrollmentStatus } from "@/lib/db/queries"
 import { getS3Bucket, getS3KeyForFileId, isS3StorageEnabled, signGetObjectUrl } from "@/lib/storage/s3"
 
 export const runtime = "nodejs"
@@ -101,6 +104,7 @@ function streamBase64Range(base64: string, start: number, end: number) {
 async function getFileMeta(id: string) {
   const rows = await db
     .select({
+      id: files.id,
       name: files.name,
       storage: files.storage,
       type: files.type,
@@ -135,14 +139,35 @@ async function tryRedirectToS3(fileId: string, file?: any) {
   const filename = String(file?.name || fileId)
   const type = file?.type ? String(file.type) : undefined
   const url = await signGetObjectUrl({ bucket, key, filename, contentType: type })
-  return NextResponse.redirect(url, { status: 307 })
+  return NextResponse.redirect(url, { status: 307, headers: { "Cache-Control": "private, no-store" } })
 }
 
-export async function HEAD(_req: NextRequest, props: { params: Promise<{ id: string }> }) {
+async function checkLessonVideo(req: NextRequest, file: { id: string; type: string }) {
+  if (!file.type?.startsWith("video/")) return null
+  const courseId = sql<string>`coalesce(${lessons.courseId}, ${modules.courseId})`
+  const links = await db.select({ courseId, instructorId: courses.instructorId, preview: lessons.isPreview })
+    .from(lessons).leftJoin(modules, eq(modules.id, lessons.moduleId))
+    .leftJoin(courses, eq(courses.id, courseId))
+    .where(sql`split_part(split_part(lower(${lessons.videoUrl}), '?', 1), '#', 1)
+      ~ ${'/api/files/' + file.id + '/?$'}`)
+  if (!links.length || links.some((l: { preview: boolean }) => l.preview)) return null
+  const user = req.headers.has("authorization") ? await getMobileUser(req) : await getCurrentUser()
+  if (user?.role === "admin") return null
+  if (user) {
+    for (const link of links) {
+      if (link.instructorId === user.id || (link.courseId && await checkEnrollmentStatus(user.id, link.courseId))) return null
+    }
+  }
+  return new NextResponse(null, { status: user ? 403 : 401, headers: { "Cache-Control": "private, no-store" } })
+}
+
+export async function HEAD(req: NextRequest, props: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await props.params
     const file = await getFileMeta(id)
     if (!file) return new NextResponse(null, { status: 404 })
+    const denied = await checkLessonVideo(req, file)
+    if (denied) return denied
     const redirect = await tryRedirectToS3(id, file)
     if (redirect) return redirect
 
@@ -179,6 +204,8 @@ export async function GET(
       return new NextResponse("File not found", { status: 404, headers: { "Cache-Control": "no-store" } })
     }
 
+    const denied = await checkLessonVideo(req, file)
+    if (denied) return denied
     const redirect = await tryRedirectToS3(id, file)
     if (redirect) return redirect
 

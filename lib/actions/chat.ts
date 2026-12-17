@@ -542,9 +542,9 @@ export async function createPrivateChat(otherUserId: string) {
     { conversationId: newConv.id, userId: otherUserId },
   ])
 
-  revalidatePath("/student/course/[courseId]/chat", "page")
-  revalidatePath("/instructor/chat", "page")
-  revalidatePath("/admin/chat", "page")
+  revalidatePath("/[lang]/student/course/[courseId]/chat", "page")
+  revalidatePath("/[lang]/instructor/chat", "page")
+  revalidatePath("/[lang]/admin/chat", "page")
   return { conversationId: newConv.id }
 }
 

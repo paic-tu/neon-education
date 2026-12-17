@@ -1,6 +1,6 @@
 "use client"
 
-import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { Button } from "@/components/ui/button"
 import { Menu } from "lucide-react"
 import { CurriculumSidebar } from "@/components/learn/curriculum-sidebar"
@@ -25,11 +25,13 @@ export function MobileCurriculumSidebar({
   return (
     <Sheet open={isOpen} onOpenChange={setIsOpen}>
       <SheetTrigger asChild>
-        <Button variant="ghost" size="icon" className="md:hidden shrink-0">
+        <Button variant="outline" size="sm" className="min-h-10 shrink-0 rounded-full">
           <Menu className="h-5 w-5" />
+          {isAr ? "المنهج" : "Syllabus"}
         </Button>
       </SheetTrigger>
-      <SheetContent side={isAr ? "right" : "left"} className="p-0 w-80">
+      <SheetContent side={isAr ? "right" : "left"} className="w-80 max-w-[90vw] p-0">
+        <SheetTitle className="sr-only">{isAr ? "منهج الدورة" : "Course syllabus"}</SheetTitle>
         <CurriculumSidebar
           course={course}
           currentLessonId={currentLessonId}

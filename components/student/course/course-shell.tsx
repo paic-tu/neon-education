@@ -59,6 +59,7 @@ export function CourseShell({ lang, courseId, course, progress, children }: Cour
   const segments = pathname.split("/")
   const pathWithoutLocale = "/" + segments.slice(2).join("/")
   const baseWithoutLocale = `/student/course/${courseId}`
+  const isLearning = pathWithoutLocale.startsWith(`/student/learn/${courseId}/`)
   const isLiveRoute =
     pathWithoutLocale === `${baseWithoutLocale}/live` || pathWithoutLocale.startsWith(`${baseWithoutLocale}/live/`)
 
@@ -73,7 +74,7 @@ export function CourseShell({ lang, courseId, course, progress, children }: Cour
 
   const isItemActive = (suffix: string) => {
     const itemPath = baseWithoutLocale + suffix
-    if (suffix === "") return pathWithoutLocale === itemPath
+    if (suffix === "") return pathWithoutLocale === itemPath || isLearning
     return pathWithoutLocale === itemPath || pathWithoutLocale.startsWith(itemPath + "/")
   }
 
@@ -194,7 +195,7 @@ export function CourseShell({ lang, courseId, course, progress, children }: Cour
         </div>
 
         {/* Scrollable page content */}
-        <div className={cn("flex-1 scrollbar-hide", isLiveRoute ? "overflow-hidden p-0" : "overflow-y-auto p-6")}>
+        <div className={cn("min-h-0 flex-1 scrollbar-hide", isLiveRoute || isLearning ? "overflow-hidden p-0" : "overflow-y-auto p-6")}>
           {children}
         </div>
       </div>

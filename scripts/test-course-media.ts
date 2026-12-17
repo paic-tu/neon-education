@@ -11,10 +11,12 @@ test("course thumbnail and preview video round-trip through upload and playback 
   const db = drizzle(pg)
   const loader = Module as any, load = loader._load
   let s3 = false
+  let viewer: { id: string; role: string } | null = null
   const mocks: Record<string, unknown> = {
     "@/lib/db": { db },
-    "@/lib/auth": { auth: async () => ({ user: { id: "test", email: "test@example.invalid" } }) },
-    "@/lib/db/queries": { getSiteSettings: async () => ({ siteName: "Test" }) },
+    "@/lib/auth": { auth: async () => ({ user: { id: "test", email: "test@example.invalid" } }), getCurrentUser: async () => viewer },
+    "@/lib/mobile/auth": { getMobileUser: async () => null },
+    "@/lib/db/queries": { getSiteSettings: async () => ({ siteName: "Test" }), checkEnrollmentStatus: async (u: string,c: string) => u === "buyer" && c === "course" },
     "@/lib/emails": { renderFilesProcessedEmail: async () => ({ html: "", text: "" }) },
     "@/lib/mail": { sendMail: async () => {} },
     "@/lib/storage/s3": {
@@ -26,6 +28,8 @@ test("course thumbnail and preview video round-trip through upload and playback 
     },
   }
   try {
+    await pg.exec(`create table courses(id text, instructor_id text); insert into courses values('course','teacher');
+      create table modules(id text,course_id text); create table lessons(video_url text,module_id text,course_id text,is_preview boolean);`)
     await pg.exec("create table files(id uuid primary key default gen_random_uuid(), name varchar(255) not null, type varchar(100) not null, data text not null, size int not null, created_at timestamp default now())")
     for (const migration of ["0007_add_chunked_files", "0008_add_storage_columns"]) {
       await pg.exec(readFileSync(`lib/db/migrations/${migration}.sql`, "utf8"))
@@ -68,6 +72,12 @@ test("course thumbnail and preview video round-trip through upload and playback 
     assert.deepEqual(Buffer.from(await range.arrayBuffer()), video.subarray(10, 40))
     await pg.query("update files set storage='s3',storage_bucket='test',storage_key='test' where id=$1", [fileId])
     s3 = true
+    await pg.query("insert into lessons values ($1,null,'course',false)", [`/api/files/${fileId}`])
+    assert.equal((await get(fileId)).status, 401)
+    assert.equal((await playback.HEAD(req(), { params: Promise.resolve({ id: fileId }) })).status, 401)
+    viewer = { id: "other", role: "student" }
+    assert.equal((await get(fileId, "bytes=0-1")).status, 403)
+    viewer = { id: "buyer", role: "student" }
     const redirect = await get(fileId)
     assert.equal(redirect.status, 307)
     assert.equal(redirect.headers.get("location"), "https://storage.example.invalid/test")

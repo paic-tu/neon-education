@@ -1,8 +1,7 @@
 import { auth } from "@/lib/auth"
 import { redirect } from "next/navigation"
 import { getCourseById } from "@/lib/db/queries"
-import { getOrCreateCourseChat, createPrivateChat } from "@/lib/actions/chat"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { CourseChatTabs } from "@/components/student/course/course-chat-tabs"
 
 export default async function CourseChatPage(props: { params: Promise<{ lang: string; courseId: string }> }) {
@@ -15,9 +14,7 @@ export default async function CourseChatPage(props: { params: Promise<{ lang: st
   }
 
   const course = await getCourseById(courseId)
-  const groupResult = await getOrCreateCourseChat(courseId)
-
-  if (!course || groupResult.error || !groupResult.conversationId) {
+  if (!course) {
     return (
       <Card>
         <CardHeader>
@@ -37,18 +34,6 @@ export default async function CourseChatPage(props: { params: Promise<{ lang: st
     | { id: string; name: string; avatarUrl: string | null }
     | undefined
 
-  let instructor: { conversationId: string; name: string; avatarUrl?: string | null } | null = null
-  if (instructorUser && instructorUser.id !== session.user.id) {
-    const dmResult = await createPrivateChat(instructorUser.id)
-    if (dmResult.conversationId) {
-      instructor = {
-        conversationId: dmResult.conversationId,
-        name: instructorUser.name,
-        avatarUrl: instructorUser.avatarUrl,
-      }
-    }
-  }
-
   return (
     <div className="flex h-[calc(100dvh-11rem)] flex-col gap-4">
       <div className="shrink-0">
@@ -59,11 +44,13 @@ export default async function CourseChatPage(props: { params: Promise<{ lang: st
       </div>
 
       <CourseChatTabs
+        key={`${courseId}:${session.user.id}`}
         lang={lang}
         currentUserId={session.user.id}
-        groupConversationId={groupResult.conversationId}
+        courseId={courseId}
         groupName={groupName}
-        instructor={instructor}
+        instructor={instructorUser && instructorUser.id !== session.user.id
+          ? { id: instructorUser.id, name: instructorUser.name, avatarUrl: instructorUser.avatarUrl } : null}
       />
     </div>
   )

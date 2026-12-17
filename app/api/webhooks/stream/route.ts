@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server"
 import { db } from "@/lib/db"
-import { cartItems, carts, enrollments, orderItems, orders, users } from "@/lib/db/schema"
-import { and, eq, inArray, isNotNull, ne, sql } from "drizzle-orm"
+import { cartItems, carts, orderItems, orders, users } from "@/lib/db/schema"
+import { and, eq, inArray, ne, sql } from "drizzle-orm"
+import { activateOrderCourses } from "@/lib/payments/activate-order-courses"
 import { streamRequest, verifyStreamWebhookSignature } from "@/lib/payments/stream"
 import { sendMail } from "@/lib/mail"
 import { getSiteSettings } from "@/lib/db/queries"
@@ -56,6 +57,7 @@ async function processApiVerifiedWebhook(req: Request) {
       }).where(and(eq(orders.id, order.id), ne(orders.status, "cancelled"))).returning({ id: orders.id })
       if (updated.length) {
         if (order.status === "paid") {
+          await activateOrderCourses(db, order.id)
           await issueEventTickets(order.id)
           await ensurePaymentReceipt(order.id)
         } else await fulfillOrderCourses(order.userId, order.id)
@@ -68,35 +70,8 @@ async function processApiVerifiedWebhook(req: Request) {
 }
 
 async function fulfillOrderCourses(userId: string, orderId: string) {
+  await activateOrderCourses(db, orderId)
   await issueEventTickets(orderId)
-  const items: Array<{ courseId: string | null }> = await db.query.orderItems.findMany({
-    where: and(eq(orderItems.orderId, orderId), isNotNull(orderItems.courseId)),
-    columns: { courseId: true },
-  })
-
-  const courseIds = items
-    .map((it) => it.courseId)
-    .filter(Boolean)
-    .map((v) => String(v))
-
-  if (courseIds.length > 0) {
-    const existingEnrollments: Array<{ courseId: string }> = await db
-      .select({ courseId: enrollments.courseId })
-      .from(enrollments)
-      .where(and(eq(enrollments.userId, userId), inArray(enrollments.courseId, courseIds)))
-
-    const existingSet = new Set(existingEnrollments.map((e) => String(e.courseId)))
-    const toInsert = courseIds.filter((cid) => !existingSet.has(cid))
-    if (toInsert.length > 0) {
-      await db.insert(enrollments).values(
-        toInsert.map((courseId) => ({
-          userId,
-          courseId,
-          status: "active",
-        })),
-      )
-    }
-  }
 
   const order = await db.query.orders.findFirst({ where: eq(orders.id, orderId), columns: { notes: true } })
   if (!isDirectEventOrder(order?.notes)) {
@@ -343,6 +318,7 @@ export async function POST(req: Request) {
   }
 
   if (order.status === "paid") {
+    await activateOrderCourses(db, order.id)
     await issueEventTickets(order.id)
     await ensurePaymentReceipt(order.id)
     return NextResponse.json({ success: true })
@@ -357,7 +333,7 @@ export async function POST(req: Request) {
   }
 
   if (eventType === "PAYMENT_SUCCEEDED" || (!hasEventItems && (eventType === "PAYMENT_MARKED_AS_PAID" || isPaidStatus(statusRaw)))) {
-    await db
+    const changed = await db
       .update(orders)
       .set({
         status: "paid",
@@ -366,7 +342,8 @@ export async function POST(req: Request) {
         updatedAt: now,
       })
       .where(and(eq(orders.id, order.id), ne(orders.status, "cancelled")))
-    await fulfillOrderCourses(order.userId, order.id)
+      .returning({ id: orders.id })
+    if (changed.length) await fulfillOrderCourses(order.userId, order.id)
 
     return NextResponse.json({ success: true })
   }
@@ -392,7 +369,7 @@ export async function POST(req: Request) {
       : NextResponse.json({ success: true })
   }
 
-  await db
+  const changed = await db
     .update(orders)
     .set({
       status: "paid",
@@ -401,7 +378,8 @@ export async function POST(req: Request) {
       updatedAt: now,
     })
     .where(and(eq(orders.id, order.id), ne(orders.status, "cancelled")))
-  await fulfillOrderCourses(order.userId, order.id)
+    .returning({ id: orders.id })
+  if (changed.length) await fulfillOrderCourses(order.userId, order.id)
 
   return NextResponse.json({ success: true })
 }

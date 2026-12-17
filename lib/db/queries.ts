@@ -956,6 +956,9 @@ export async function getLearningData(userId: string, courseId: string, lessonId
      ])
 
      if (!course) return { error: "Course not found" }
+     if (!currentLesson || (currentLesson.courseId ?? currentLesson.module?.courseId) !== courseId) {
+       return { error: "Lesson not found" }
+     }
      
      // Combine course and modules
      const fullCourse = {
@@ -963,7 +966,7 @@ export async function getLearningData(userId: string, courseId: string, lessonId
        modules: courseModules
      }
 
-     if (role !== "instructor" && role !== "admin") {
+     if (role !== "admin" && !(role === "instructor" && course.instructorId === userId)) {
        if (!enrollment) {
          return { error: "Not enrolled" }
        }
