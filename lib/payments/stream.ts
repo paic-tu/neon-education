@@ -73,6 +73,7 @@ export async function createStreamPaymentLink(input: {
   amount?: number
   currency?: string
   maxNumberOfPayments?: number | null
+  validUntil?: string
   organizationConsumerId?: string | null
   description?: string | null
   contactInformationType?: "PHONE" | "EMAIL" | null
@@ -85,6 +86,7 @@ export async function createStreamPaymentLink(input: {
   const payload: any = {
     name: input.name,
     currency: input.currency || "SAR",
+    valid_until: input.validUntil,
     max_number_of_payments: typeof input.maxNumberOfPayments === "number" ? input.maxNumberOfPayments : input.maxNumberOfPayments === null ? null : 1,
     organization_consumer_id: input.organizationConsumerId || undefined,
     description: input.description ?? undefined,

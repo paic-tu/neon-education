@@ -1,5 +1,6 @@
 import { requireEventUser } from "@/lib/events"
 import { EventDesk } from "@/components/event-desk"
+import { NeonEraRegistrations } from "@/components/admin/neon-era-registrations"
 import type { Metadata } from "next"
 import Link from "next/link"
 
@@ -11,6 +12,7 @@ export default async function AdminEventsPage({ params }: { params: Promise<{ la
   await requireEventUser(true)
   return <>
     <Link className="mb-4 inline-block font-semibold text-primary underline" href={`/${lang}/admin/events/voting`}>{lang === "ar" ? "إدارة تصويت NEON ERA ونتائجه" : "Manage NEON ERA voting and results"}</Link>
+    <NeonEraRegistrations lang={lang} />
     <EventDesk lang={lang} />
   </>
 }

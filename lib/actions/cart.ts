@@ -11,7 +11,8 @@ import {
   products,
 } from "@/lib/db/schema"
 import { auth } from "@/lib/auth"
-import { and, desc, eq, isNotNull } from "drizzle-orm"
+import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm"
+import { EVENT_HOLD_MS, eventCapacityExceeded, expiredAndUnpaid } from "@/lib/payments/event-reservations"
 import { revalidatePath } from "next/cache"
 import { createStreamPaymentLink, getAppBaseUrl, normalizeSaudiPhone, streamRequest } from "@/lib/payments/stream"
 import { ensureCheckoutConsumer, withConsumerRecovery } from "@/lib/payments/checkout-consumer"
@@ -580,7 +581,10 @@ export async function checkoutAction(shippingAddress?: string, notes?: string, l
               return { success: true, orderId: existingOrder.id, receiptSent }
             }
 
-            return { success: true, orderId: existingOrder.id, checkoutUrl: existingOrder.paymentLinkUrl }
+            const expires = (existingOrder.gatewayPayload as any)?.valid_until
+            if (!hasEventTickets || !expires || Date.parse(expires) > Date.now()) {
+              return { success: true, orderId: existingOrder.id, checkoutUrl: existingOrder.paymentLinkUrl }
+            }
           }
         }
 
@@ -663,13 +667,37 @@ export async function checkoutAction(shippingAddress?: string, notes?: string, l
                 selectedAddOns: item.selectedAddOns,
         }))
         // حجز كل المقاعد مع الطلب ضمن معاملة واحدة، حتى لا تبقى حجوزات جزئية.
-        if (typeof db.batch === "function") {
-          await db.batch([db.insert(orders).values(orderData), db.insert(orderItems).values(itemData)])
-        } else {
-          await db.transaction(async (tx: any) => {
-            await tx.insert(orders).values(orderData)
-            await tx.insert(orderItems).values(itemData)
-          })
+        const reserve = async () => {
+          if (typeof db.batch === "function") {
+            await db.batch([db.insert(orders).values(orderData), db.insert(orderItems).values(itemData)])
+          } else {
+            await db.transaction(async (tx: any) => {
+              await tx.insert(orders).values(orderData)
+              await tx.insert(orderItems).values(itemData)
+            })
+          }
+        }
+        try {
+          await reserve()
+        } catch (err) {
+          if (!hasEventTickets || !eventCapacityExceeded(err)) throw err
+          const eventIds = cart.items.flatMap((it: { product?: { id: string; productType: string } | null }) =>
+            it.product?.productType === "event_ticket" ? [it.product.id] : [])
+          const pending = and(eq(orders.status, "pending"), eq(orders.paymentProvider, "stream"),
+            isNull(orders.invoiceId), isNull(orders.paymentId), isNull(orders.paidAt))
+          const holds = await db.selectDistinct({ id: orders.id, link: orders.paymentLinkId }).from(orders)
+            .innerJoin(orderItems, eq(orders.id, orderItems.orderId))
+            .where(and(pending, inArray(orderItems.productId, eventIds), isNotNull(orders.paymentLinkId),
+              sql`${orders.gatewayPayload}->>'valid_until' IS NOT NULL`,
+              sql`${orders.createdAt} < now() - interval '45 minutes'`)).limit(8)
+          const results = await Promise.allSettled(holds.map(async (hold: { id: string; link: string | null }) => {
+            if (!hold.link || !await expiredAndUnpaid(hold.id, hold.link)) return false
+            const changed = await db.update(orders).set({ status: "cancelled", gatewayStatus: "EXPIRED_UNPAID", updatedAt: new Date() })
+              .where(and(pending, eq(orders.id, hold.id), eq(orders.paymentLinkId, hold.link))).returning({ id: orders.id })
+            return changed.length > 0
+          }))
+          if (!results.some(r => r.status === "fulfilled" && r.value)) throw err
+          await reserve()
         }
         const baseUrl = getAppBaseUrl()
         const successRedirectUrl = `${baseUrl}/${lang}/checkout/stream/success?order_id=${order.id}`
@@ -681,6 +709,7 @@ export async function checkoutAction(shippingAddress?: string, notes?: string, l
                 name: `Neon Order ${order.id}`,
                 currency: "SAR",
                 maxNumberOfPayments: 1,
+                validUntil: hasEventTickets ? new Date(Date.now() + EVENT_HOLD_MS).toISOString() : undefined,
                 organizationConsumerId: consumerId,
                 contactInformationType: email ? "EMAIL" : "PHONE",
                 successRedirectUrl,
@@ -760,6 +789,9 @@ export async function checkoutAction(shippingAddress?: string, notes?: string, l
         return { success: true, orderId: order.id, checkoutUrl: paymentLink.url }
     } catch (error) {
         console.error("[Action] checkoutAction error:", error)
+        if (eventCapacityExceeded(error)) return { error: lang === "ar"
+          ? "لا تتوفر مقاعد كافية الآن؛ المقاعد مباعة أو محجوزة بانتظار الدفع. جرّب كمية أقل أو أعد المحاولة لاحقًا."
+          : "Not enough seats are available right now. Seats are sold or held for payment. Try fewer tickets or check back later." }
         return { error: lang === "ar" ? "تعذر تجهيز الطلب. أعد المحاولة أو تواصل مع الدعم." : "Checkout failed. Please retry or contact support." }
     }
 }

@@ -49,7 +49,7 @@ export function NeonLogoSpline({ className = "" }: { className?: string }) {
   }
 
   return (
-    <div className={className} aria-hidden="true">
+    <div className={`pointer-events-none ${className}`} aria-hidden="true">
       <DecorativeBoundary fallback={<div className="h-full w-full bg-contain bg-center bg-no-repeat" style={{ backgroundImage: "url(/logo.svg)" }} />}>
         <Spline scene={NEON_LOGO_SCENE_URL} style={{ width: "100%", height: "100%" }} onLoad={handleLoad} />
       </DecorativeBoundary>
